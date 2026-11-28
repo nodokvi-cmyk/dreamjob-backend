@@ -43,6 +43,7 @@ export class CreateVacancyDto {
   @MaxLength(5000)
   description!: string;
 
+  @Transform(trim)
   @IsEnum(JobCategory)
   category!: JobCategory;
 

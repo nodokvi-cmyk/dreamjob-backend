@@ -12,8 +12,8 @@ import {
 import { JobCategory } from '../../shared/categories/job-category.js';
 import { PaginationDto } from '../../shared/dto/pagination.dto.js';
 import {
-  emptyToUndefined,
   trim,
+  trimToUndefined,
 } from '../../shared/transforms/string.transforms.js';
 import {
   Currency,
@@ -63,7 +63,7 @@ export class PublicationBoardFilterDto extends PaginationDto {
   q?: string;
 
   @IsOptional()
-  @Transform(emptyToUndefined)
+  @Transform(trimToUndefined)
   @IsEnum(JobCategory)
   category?: JobCategory;
 

@@ -14,6 +14,7 @@ import { PaginationDto } from '../../shared/dto/pagination.dto.js';
 import {
   emptyToUndefined,
   trim,
+  trimToUndefined,
 } from '../../shared/transforms/string.transforms.js';
 import {
   ADMIN_VACANCY_VIEW_STATUSES,
@@ -46,7 +47,7 @@ export class VacancyFilterDto extends PaginationDto {
   q?: string;
 
   @IsOptional()
-  @Transform(emptyToUndefined)
+  @Transform(trimToUndefined)
   @IsEnum(JobCategory)
   category?: JobCategory;
 

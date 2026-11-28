@@ -17,6 +17,13 @@ export const SEARCH_PUBLICATIONS = 'search_publications';
 
 export type ToolName = typeof SEARCH_VACANCIES | typeof SEARCH_PUBLICATIONS;
 
+const categoryByName = new Map(
+  Object.values(JobCategory).map((category) => [
+    category.toLowerCase(),
+    category,
+  ]),
+);
+
 export const TOOL_RESULT_LIMIT = 5;
 export const MODEL_RESULT_LIMIT = 3;
 
@@ -123,6 +130,12 @@ export async function parseFilter<T extends object>(
     if (value !== null && value !== undefined && value !== '') {
       picked[key] = value;
     }
+  }
+
+  if (typeof picked.category === 'string') {
+    const match = categoryByName.get(picked.category.trim().toLowerCase());
+    if (match) picked.category = match;
+    else delete picked.category;
   }
 
   const filter = plainToInstance(filterClass, picked);

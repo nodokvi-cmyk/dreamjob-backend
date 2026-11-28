@@ -203,6 +203,7 @@ export class PaymentService {
         billing_details: {
           name: details.name || company.companyName || company.email,
           email: details.email || company.email,
+          ...(details.phone ? { phone: details.phone } : {}),
           ...(address
             ? {
                 address: {

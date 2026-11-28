@@ -41,6 +41,7 @@ export class CreatePublicationDto {
   @MaxWords(500)
   about!: string;
 
+  @Transform(trim)
   @IsEnum(JobCategory)
   category!: JobCategory;
 

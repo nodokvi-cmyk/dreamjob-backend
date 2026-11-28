@@ -6,6 +6,12 @@ export const trim = ({ value }: TransformFnParams): unknown =>
 export const emptyToUndefined = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' && value.trim() === '' ? undefined : value;
 
+export const trimToUndefined = ({ value }: TransformFnParams): unknown => {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+};
+
 export const trimEach = ({ value }: TransformFnParams): unknown =>
   Array.isArray(value)
     ? value.map((item: unknown) =>
