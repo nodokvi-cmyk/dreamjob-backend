@@ -532,6 +532,13 @@ export class PaymentService {
     return { subscriptionId, company, plan: company.plan };
   }
 
+  private async isStillUnpaid(invoice: Stripe.Invoice) {
+    if (!invoice.id) return false;
+
+    const current = await this.stripe.invoices.retrieve(invoice.id);
+    return current.status === 'open';
+  }
+
   private async needsAuthentication(invoice: Stripe.Invoice) {
     if (!invoice.id) return false;
 
@@ -550,6 +557,7 @@ export class PaymentService {
   private async waitForAuthentication(invoice: Stripe.Invoice) {
     const target = await this.findRenewalTarget(invoice);
     if (!target) return;
+    if (!(await this.isStillUnpaid(invoice))) return;
 
     const { subscriptionId, company, plan } = target;
     const subscription =
@@ -617,6 +625,7 @@ export class PaymentService {
   private async endPlanAfterFailedPayment(invoice: Stripe.Invoice) {
     const target = await this.findRenewalTarget(invoice);
     if (!target) return;
+    if (!(await this.isStillUnpaid(invoice))) return;
     if (await this.needsAuthentication(invoice)) return;
 
     const { subscriptionId, company, plan } = target;

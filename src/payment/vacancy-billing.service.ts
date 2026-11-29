@@ -585,6 +585,7 @@ export class VacancyBillingService {
         },
       ],
       metadata,
+      payment_intent_data: { metadata },
       success_url: `${frontend}/company/vacancies?payment=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${frontend}/company/vacancies?payment=cancelled`,
     });
