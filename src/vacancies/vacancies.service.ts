@@ -285,6 +285,7 @@ export class VacanciesService {
     });
 
     const photoKeys = await this.storePhotos(files);
+    let createdId: Types.ObjectId | undefined;
 
     try {
       const vacancy = await this.vacancyModel.create({
@@ -302,15 +303,24 @@ export class VacanciesService {
         photoKeys,
         company: new Types.ObjectId(companyId),
       });
+      createdId = vacancy._id;
 
       const companyExists = await this.companyModel.exists({ _id: companyId });
-      if (!companyExists) {
-        await this.vacancyModel.deleteOne({ _id: vacancy._id });
-        throw new NotFoundException('Company not found');
-      }
+      if (!companyExists) throw new NotFoundException('Company not found');
 
       return this.toResponse(vacancy.toObject(), true);
     } catch (error: unknown) {
+      if (createdId) {
+        await this.vacancyModel
+          .deleteOne({ _id: createdId })
+          .catch((deleteError: unknown) => {
+            this.logger.warn(
+              deleteError instanceof Error
+                ? deleteError.message
+                : 'Vacancy row not removed',
+            );
+          });
+      }
       await this.deleteFiles(photoKeys);
       throw error;
     }
@@ -497,13 +507,13 @@ export class VacanciesService {
     if (typeof salaryMin === 'number' && salaryMin !== vacancy.salaryMin) {
       changes.salaryMin = salaryMin;
     }
-    if (salaryMin === null && vacancy.salaryMin !== undefined) {
+    if (salaryMin === null && typeof vacancy.salaryMin === 'number') {
       unsets.salaryMin = 1;
     }
     if (typeof salaryMax === 'number' && salaryMax !== vacancy.salaryMax) {
       changes.salaryMax = salaryMax;
     }
-    if (salaryMax === null && vacancy.salaryMax !== undefined) {
+    if (salaryMax === null && typeof vacancy.salaryMax === 'number') {
       unsets.salaryMax = 1;
     }
     if (currency && currency !== vacancy.currency) changes.currency = currency;
@@ -590,6 +600,7 @@ export class VacanciesService {
         'Only active published vacancies can be closed',
       );
     }
+    await this.billing.expireCheckoutQuietly(closed.checkoutSessionId);
 
     return this.toResponse(closed, true);
   }
@@ -597,6 +608,13 @@ export class VacanciesService {
   async approve(id: string) {
     const now = new Date();
     const vacancy = await this.findReviewable(id, now);
+    const companyApproved = await this.companyModel.exists({
+      _id: vacancy.company,
+      approved: true,
+    });
+    if (!companyApproved) {
+      throw new BadRequestException('Company is not approved');
+    }
 
     const set: Partial<
       Pick<
@@ -817,7 +835,13 @@ export class VacanciesService {
         await this.billing.refundCredit(accountId, refund, session);
       });
     } else {
-      await this.vacancyModel.deleteOne({ _id: id });
+      const deleted = await this.vacancyModel.deleteOne({
+        _id: id,
+        updatedAt: vacancy.updatedAt,
+      });
+      if (deleted.deletedCount === 0) {
+        throw new ConflictException('Vacancy changed, try again');
+      }
     }
     await this.applications.removeForVacancies([vacancy._id]);
     await this.bookmarks.removeForVacancies([vacancy._id]);
@@ -1122,8 +1146,8 @@ export class VacanciesService {
     }
 
     if (
-      salaryMin !== undefined &&
-      salaryMax !== undefined &&
+      typeof salaryMin === 'number' &&
+      typeof salaryMax === 'number' &&
       salaryMin >= salaryMax
     ) {
       throw new BadRequestException('salaryMin must be less than salaryMax');

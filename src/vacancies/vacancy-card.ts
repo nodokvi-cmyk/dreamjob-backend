@@ -69,12 +69,12 @@ export function cardSnapshotOf(
     employmentType: vacancy.employmentType,
     workMode: vacancy.workMode,
     location: vacancy.location,
-    ...(vacancy.salaryMin === undefined
-      ? {}
-      : { salaryMin: vacancy.salaryMin }),
-    ...(vacancy.salaryMax === undefined
-      ? {}
-      : { salaryMax: vacancy.salaryMax }),
+    ...(typeof vacancy.salaryMin === 'number'
+      ? { salaryMin: vacancy.salaryMin }
+      : {}),
+    ...(typeof vacancy.salaryMax === 'number'
+      ? { salaryMax: vacancy.salaryMax }
+      : {}),
     currency: vacancy.currency,
     excerpt: excerpt(vacancy.description),
   };
