@@ -644,8 +644,9 @@ export class PaymentService {
 
     const { subscriptionId, company, plan } = target;
 
+    let cancelled: Stripe.Subscription;
     try {
-      await this.stripe.subscriptions.cancel(subscriptionId);
+      cancelled = await this.stripe.subscriptions.cancel(subscriptionId);
     } catch (error: unknown) {
       if (
         error instanceof Stripe.errors.StripeError &&
@@ -659,7 +660,12 @@ export class PaymentService {
     await this.voidInvoiceQuietly(invoice.id);
     const previous = await this.resetToFreePlan(subscriptionId);
     if (previous) await this.notifyPlanEnded(previous._id.toString(), plan);
-    await this.sendPlanEndedQuietly(company.email, plan);
+
+    const endPlanEmails =
+      cancelled.metadata[PLAN_END_REASON_KEY] === PLAN_END_AUTHENTICATION;
+    if (previous || !endPlanEmails) {
+      await this.sendPlanEndedQuietly(company.email, plan);
+    }
   }
 
   private async endPlan(subscription: Stripe.Subscription) {
