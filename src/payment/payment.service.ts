@@ -368,6 +368,13 @@ export class PaymentService {
     try {
       const subscription =
         await this.stripe.subscriptions.retrieve(subscriptionId);
+      if (ENDED_SUBSCRIPTION_STATUSES.includes(subscription.status)) {
+        await this.refundDuplicateSubscription(
+          subscriptionId,
+          idOf(session.invoice),
+        );
+        return;
+      }
       const periodEnd = subscription.items.data[0]?.current_period_end;
 
       const linked = await this.companyModel.updateOne(
@@ -384,7 +391,9 @@ export class PaymentService {
             credits: PLAN_SETTINGS[plan].includedCredits,
             planRenewsAt:
               periodEnd === undefined ? undefined : new Date(periodEnd * 1000),
-            planEndsAtPeriodEnd: false,
+            planEndsAtPeriodEnd:
+              subscription.cancel_at_period_end ||
+              subscription.cancel_at !== null,
             stripeSubscriptionId: subscriptionId,
             ...(idOf(session.customer)
               ? { stripeCustomerId: idOf(session.customer) }
@@ -412,7 +421,7 @@ export class PaymentService {
     invoiceId: string | undefined,
   ) {
     this.logger.warn(
-      `Duplicate subscription ${subscriptionId} is being cancelled and refunded`,
+      `Unlinked subscription ${subscriptionId} is being cancelled and refunded`,
     );
 
     const subscription =
