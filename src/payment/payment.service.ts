@@ -455,13 +455,17 @@ export class PaymentService {
     if (details?.metadata?.app !== STRIPE_APP_TAG) return;
 
     const subscriptionId = idOf(details.subscription);
-    const periodEnd = invoice.lines.data[0]?.period.end;
-    if (!subscriptionId || periodEnd === undefined) return;
+    if (!subscriptionId) return;
 
     const company = await this.companyModel.findOne({
       stripeSubscriptionId: subscriptionId,
     });
     if (!company || !isPaidPlan(company.plan)) return;
+
+    const subscription =
+      await this.stripe.subscriptions.retrieve(subscriptionId);
+    const periodEnd = subscription.items.data[0]?.current_period_end;
+    if (periodEnd === undefined) return;
 
     const renewsAt = new Date(periodEnd * 1000);
     await this.companyModel.updateOne(
@@ -480,13 +484,12 @@ export class PaymentService {
       },
     );
 
-    const subscription =
-      await this.stripe.subscriptions.retrieve(subscriptionId);
     if (
       subscription.metadata[PLAN_END_REASON_KEY] === PLAN_END_AUTHENTICATION
     ) {
       await this.stripe.subscriptions.update(subscriptionId, {
         cancel_at: company.planEndsAtPeriodEnd ? periodEnd : '',
+        proration_behavior: 'none',
         metadata: { [PLAN_END_REASON_KEY]: '', [PLAN_END_AT_KEY]: '' },
       });
     }
@@ -511,6 +514,7 @@ export class PaymentService {
 
     await this.stripe.subscriptions.update(subscription.id, {
       cancel_at: waitEnd,
+      proration_behavior: 'none',
       metadata: { [PLAN_END_AT_KEY]: String(waitEnd) },
     });
   }
@@ -572,6 +576,7 @@ export class PaymentService {
       Math.floor(Date.now() / 1000) + AUTHENTICATION_WAIT_DAYS * 86_400;
     await this.stripe.subscriptions.update(subscriptionId, {
       cancel_at: cancelAt,
+      proration_behavior: 'none',
       metadata: {
         [PLAN_END_REASON_KEY]: PLAN_END_AUTHENTICATION,
         [PLAN_END_AT_KEY]: String(cancelAt),
