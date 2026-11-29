@@ -581,6 +581,15 @@ export class PaymentService {
       return;
     }
 
+    if (invoice.hosted_invoice_url) {
+      await this.emailSender.sendPaymentActionNotice(
+        company.email,
+        PLAN_SETTINGS[plan].label,
+        invoice.hosted_invoice_url,
+        AUTHENTICATION_WAIT_DAYS,
+      );
+    }
+
     const cancelAt =
       Math.floor(Date.now() / 1000) + AUTHENTICATION_WAIT_DAYS * 86_400;
     await this.stripe.subscriptions.update(subscriptionId, {
@@ -596,22 +605,6 @@ export class PaymentService {
       type: NotificationType.PLAN_PAYMENT_ACTION_REQUIRED,
       data: { planName: PLAN_SETTINGS[plan].label },
     });
-
-    if (!invoice.hosted_invoice_url) return;
-
-    try {
-      await this.emailSender.sendPaymentActionNotice(
-        company.email,
-        PLAN_SETTINGS[plan].label,
-        invoice.hosted_invoice_url,
-        AUTHENTICATION_WAIT_DAYS,
-      );
-    } catch (error: unknown) {
-      this.logger.error(
-        'Payment confirmation email was not sent',
-        error instanceof Error ? error.stack : String(error),
-      );
-    }
   }
 
   async deleteCustomer(customerId: string | undefined): Promise<void> {
