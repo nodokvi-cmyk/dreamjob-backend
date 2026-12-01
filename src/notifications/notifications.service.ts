@@ -45,6 +45,7 @@ export type NotificationInput = {
     publicationId?: string;
     invitationId?: string;
   };
+  skipEmail?: boolean;
 };
 
 @Injectable()
@@ -93,6 +94,8 @@ export class NotificationsService {
         error instanceof Error ? error.stack : String(error),
       );
     }
+
+    if (input.skipEmail) return;
 
     await this.sendEmails(recipients, recipientRole, input);
   }
