@@ -633,9 +633,9 @@ export class PublicationsService {
     return this.s3.presignedUrl(key);
   }
 
-  async approve(id: string) {
+  async approve(id: string, reviewedVersion?: Date) {
     const now = new Date();
-    const publication = await this.findReviewable(id);
+    const publication = await this.findReviewable(id, reviewedVersion);
 
     const set: Partial<Pick<Publication, 'status' | 'expiresAt'>> = {
       status: PublicationStatus.PUBLISHED,
@@ -672,8 +672,8 @@ export class PublicationsService {
     return this.toResponse(approved, true);
   }
 
-  async reject(id: string, reason?: string) {
-    const publication = await this.findReviewable(id);
+  async reject(id: string, reason?: string, reviewedVersion?: Date) {
+    const publication = await this.findReviewable(id, reviewedVersion);
 
     const update: UpdateQuery<Publication> = reason
       ? {
@@ -1071,16 +1071,27 @@ export class PublicationsService {
     return updated;
   }
 
-  private async findReviewable(id: string): Promise<PublicationRecord> {
+  private async findReviewable(
+    id: string,
+    reviewedVersion?: Date,
+  ): Promise<PublicationRecord> {
     const publication = await this.publicationModel
       .findOne({ _id: id, status: PublicationStatus.PENDING })
       .lean<PublicationRecord>();
-    if (publication) return publication;
+    if (!publication) {
+      const exists = await this.publicationModel.exists({ _id: id });
+      throw exists
+        ? new BadRequestException('Only pending publications can be reviewed')
+        : new NotFoundException('Publication not found');
+    }
+    if (
+      reviewedVersion &&
+      reviewedVersion.getTime() !== publication.updatedAt.getTime()
+    ) {
+      throw new ConflictException('Publication changed, try again');
+    }
 
-    const exists = await this.publicationModel.exists({ _id: id });
-    throw exists
-      ? new BadRequestException('Only pending publications can be reviewed')
-      : new NotFoundException('Publication not found');
+    return publication;
   }
 
   private async assertUserExists(userId: string): Promise<void> {

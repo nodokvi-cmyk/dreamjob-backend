@@ -12,16 +12,14 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import {
-  pdfFileLimits,
-  pdfFilePipe,
-} from '../aws-s3/upload-file.js';
+import { pdfFileLimits, pdfFilePipe } from '../aws-s3/upload-file.js';
 import { IsAuthGuard } from '../guards/is-auth.guard.js';
 import { RolesGuard } from '../guards/roles.guard.js';
 import { AccountId } from '../shared/decorators/account-id.decorator.js';
 import { AccountRole } from '../shared/decorators/account-role.decorator.js';
 import { Roles } from '../shared/decorators/roles.decorator.js';
 import { IsValidMongoIdDto } from '../shared/dto/is-valid-mongo-id.dto.js';
+import { ReviewedVersionDto } from '../shared/dto/reviewed-version.dto.js';
 import { Throttle } from '../shared/throttle/throttle.decorator.js';
 import { uploadThrottle } from '../shared/throttle/upload-throttle.js';
 import { AuthRole } from '../shared/types/auth-role.js';
@@ -130,8 +128,11 @@ export class PublicationsController {
   @Patch(':id/approve')
   @UseGuards(IsAuthGuard, RolesGuard)
   @Roles(AuthRole.ADMIN)
-  approve(@Param() { id }: IsValidMongoIdDto) {
-    return this.publicationsService.approve(id);
+  approve(
+    @Param() { id }: IsValidMongoIdDto,
+    @Body() { updatedAt }: ReviewedVersionDto,
+  ) {
+    return this.publicationsService.approve(id, updatedAt);
   }
 
   @Patch(':id/reject')
@@ -139,9 +140,9 @@ export class PublicationsController {
   @Roles(AuthRole.ADMIN)
   reject(
     @Param() { id }: IsValidMongoIdDto,
-    @Body() { reason }: RejectPublicationDto,
+    @Body() { reason, updatedAt }: RejectPublicationDto,
   ) {
-    return this.publicationsService.reject(id, reason);
+    return this.publicationsService.reject(id, reason, updatedAt);
   }
 
   @Patch(':id/close')
