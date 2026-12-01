@@ -2,7 +2,7 @@ const REGEX_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
 const WORD_BOUNDARY = '(^|[\\s.,;:!?()\\[\\]{}"\'/\\\\|+&@#*_-])';
 
 export function escapeRegex(text: string): string {
-  return text.replace(REGEX_SPECIAL_CHARACTERS, '\\$&');
+  return text.replaceAll('\0', '').replace(REGEX_SPECIAL_CHARACTERS, '\\$&');
 }
 
 export function wordStartPattern(text: string): string {

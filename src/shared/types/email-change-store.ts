@@ -9,6 +9,11 @@ export interface EmailChangeAccount {
   OTPPurpose?: OtpPurpose;
 }
 
+export type EmailChangeStage = Pick<
+  EmailChangeAccount,
+  'pendingEmail' | 'OTPCode' | 'OTPPurpose'
+>;
+
 export interface EmailChangeStore {
   findForEmailChange(accountId: string): Promise<EmailChangeAccount | null>;
   claimEmailChangeAttempt(
@@ -22,9 +27,10 @@ export interface EmailChangeStore {
   ): Promise<void>;
   setEmailChangeCode(
     accountId: string,
+    stage: EmailChangeStage,
     otpHash: string,
     expiresAt: Date,
     purpose: OtpPurpose,
-  ): Promise<void>;
+  ): Promise<boolean>;
   completeEmailChange(accountId: string, email: string): Promise<void>;
 }
