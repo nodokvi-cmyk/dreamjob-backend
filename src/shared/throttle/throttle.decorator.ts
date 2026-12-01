@@ -7,8 +7,13 @@ export interface ThrottleLimit {
   ttl: number;
 }
 
+export interface DailyLimit extends ThrottleLimit {
+  scope: string;
+}
+
 export interface ThrottleOptions {
   default: ThrottleLimit;
+  daily?: DailyLimit;
   frontend?: ThrottleLimit;
   shared?: boolean;
   trustVisitorIp?: boolean;

@@ -43,6 +43,13 @@ function tooManyRequests(): HttpException {
   return new HttpException('Too Many Requests', HttpStatus.TOO_MANY_REQUESTS);
 }
 
+function tooManyToday(): HttpException {
+  return new HttpException(
+    'Too many requests today, try again tomorrow',
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
+}
+
 @Injectable()
 export class RateLimitGuard implements CanActivate {
   private readonly buckets = new Map<string, Bucket>();
@@ -84,19 +91,32 @@ export class RateLimitGuard implements CanActivate {
       this.sweep(now);
     }
 
-    if (!this.takeLocal(key, limit, ttl, now)) {
+    const shared = options?.shared ?? false;
+    if (!(await this.take(key, { limit, ttl }, shared, now))) {
       throw tooManyRequests();
     }
 
-    if (!options?.shared) {
-      return true;
-    }
-
-    const sharedCount = await this.sharedCounter.increment(key, ttl, now);
-    if (sharedCount !== null && sharedCount > limit) {
-      throw tooManyRequests();
+    const daily = options?.daily;
+    if (
+      daily &&
+      !(await this.take(`${caller}:${daily.scope}`, daily, shared, now))
+    ) {
+      throw tooManyToday();
     }
     return true;
+  }
+
+  private async take(
+    key: string,
+    { limit, ttl }: ThrottleLimit,
+    shared: boolean,
+    now: number,
+  ): Promise<boolean> {
+    if (!this.takeLocal(key, limit, ttl, now)) return false;
+    if (!shared) return true;
+
+    const sharedCount = await this.sharedCounter.increment(key, ttl, now);
+    return sharedCount === null || sharedCount <= limit;
   }
 
   private visitorIp(request: ThrottledRequest): string {
