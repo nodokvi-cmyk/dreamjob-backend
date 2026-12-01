@@ -1,4 +1,9 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OAuth2Client } from 'google-auth-library';
 
@@ -11,6 +16,7 @@ export interface GoogleIdentity {
 
 const NAME_MAX_LENGTH = 64;
 const EMAIL_MAX_LENGTH = 128;
+const WARN_INTERVAL_MS = 60_000;
 
 function firstFilled(...values: (string | undefined)[]): string | undefined {
   return values.map((value) => value?.trim()).find((value) => value);
@@ -18,8 +24,10 @@ function firstFilled(...values: (string | undefined)[]): string | undefined {
 
 @Injectable()
 export class GoogleTokenVerifier {
+  private readonly logger = new Logger(GoogleTokenVerifier.name);
   private readonly clientId: string;
   private readonly client: OAuth2Client;
+  private lastWarnAt = 0;
 
   constructor(config: ConfigService) {
     this.clientId = config.getOrThrow<string>('GOOGLE_CLIENT_ID');
@@ -27,9 +35,20 @@ export class GoogleTokenVerifier {
   }
 
   async verify(idToken: string): Promise<GoogleIdentity> {
+    await this.assertGoogleReachable();
     const ticket = await this.client
       .verifyIdToken({ idToken, audience: this.clientId })
-      .catch(() => null);
+      .catch((error: unknown) => {
+        if (
+          error instanceof Error &&
+          error.message.startsWith('Wrong recipient')
+        ) {
+          this.warn(
+            'Google token is for another client, check GOOGLE_CLIENT_ID',
+          );
+        }
+        return null;
+      });
     const payload = ticket?.getPayload();
 
     if (
@@ -50,5 +69,25 @@ export class GoogleTokenVerifier {
       firstName: firstName.slice(0, NAME_MAX_LENGTH),
       lastName: (payload.family_name ?? '').trim().slice(0, NAME_MAX_LENGTH),
     };
+  }
+
+  private async assertGoogleReachable(): Promise<void> {
+    try {
+      await this.client.getFederatedSignonCertsAsync();
+    } catch (error: unknown) {
+      this.warn(
+        `Google certificates unavailable (${error instanceof Error ? error.name : 'UnknownError'})`,
+      );
+      throw new ServiceUnavailableException(
+        'Google sign-in is unavailable, try again in a moment',
+      );
+    }
+  }
+
+  private warn(message: string): void {
+    const now = Date.now();
+    if (now - this.lastWarnAt < WARN_INTERVAL_MS) return;
+    this.lastWarnAt = now;
+    this.logger.warn(message);
   }
 }
