@@ -135,7 +135,7 @@ function sortStages(sort: ApplicantSort): PipelineStage[] {
 
   const direction: SortDirection = sort === 'date' ? 1 : -1;
 
-  return [{ $sort: { appliedAt: direction, _id: -1 } }];
+  return [{ $sort: { appliedAt: direction, _id: direction } }];
 }
 
 function orderedStages(
