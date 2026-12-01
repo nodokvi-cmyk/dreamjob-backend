@@ -1,9 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Company } from '../companies/schema/company.schema.js';
-import { AuthRole } from '../shared/types/auth-role.js';
-import { User } from '../users/schema/user.schema.js';
+import { AuthRole, authRoleByUserRole } from '../shared/types/auth-role.js';
+import { User, UserRole } from '../users/schema/user.schema.js';
+
+export type AccountState = 'active' | 'locked' | 'gone';
+
+const HAS_LOGIN = {
+  $or: [
+    { $ne: [{ $type: '$password' }, 'missing'] },
+    { $ne: [{ $type: '$googleId' }, 'missing'] },
+  ],
+};
 
 @Injectable()
 export class PasswordSetupService {
@@ -12,17 +21,27 @@ export class PasswordSetupService {
     @InjectModel(Company.name) private readonly companyModel: Model<Company>,
   ) {}
 
-  async isBlocked(accountId: string, accountRole: AuthRole): Promise<boolean> {
-    const withoutLogin = {
-      password: { $exists: false },
-      googleId: { $exists: false },
-    };
+  async accountState(
+    accountId: string,
+    accountRole: AuthRole,
+  ): Promise<AccountState> {
+    const match = { $match: { _id: new Types.ObjectId(accountId) } };
 
-    const found =
-      accountRole === AuthRole.COMPANY
-        ? await this.companyModel.exists({ _id: accountId, ...withoutLogin })
-        : await this.userModel.exists({ _id: accountId, ...withoutLogin });
+    if (accountRole === AuthRole.COMPANY) {
+      const [company] = await this.companyModel.aggregate<{
+        hasLogin: boolean;
+      }>([match, { $project: { hasLogin: HAS_LOGIN } }]);
+      if (!company) return 'gone';
 
-    return found !== null;
+      return company.hasLogin ? 'active' : 'locked';
+    }
+
+    const [user] = await this.userModel.aggregate<{
+      role: UserRole;
+      hasLogin: boolean;
+    }>([match, { $project: { role: 1, hasLogin: HAS_LOGIN } }]);
+    if (!user || authRoleByUserRole[user.role] !== accountRole) return 'gone';
+
+    return user.hasLogin ? 'active' : 'locked';
   }
 }
