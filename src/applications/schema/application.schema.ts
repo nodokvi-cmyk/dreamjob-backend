@@ -42,6 +42,8 @@ export type CompanyApplicationStatus =
 export const MAX_APPLICATION_SUBMISSIONS = 2;
 export const MAX_APPLICATION_MESSAGE_WORDS = 100;
 export const MAX_APPLICATION_MESSAGE_LENGTH = 800;
+export const MAX_STATUS_EMAILS = 3;
+export const STATUS_EMAILS_WINDOW_MS = 12 * 60 * 60 * 1000;
 
 @Schema({ timestamps: true })
 export class Application {
@@ -89,6 +91,9 @@ export class Application {
   @Prop({ type: String, enum: PreviousOutcome, required: false })
   previousOutcome?: PreviousOutcome;
 
+  @Prop({ type: [Date], default: undefined })
+  statusEmailedAt?: Date[];
+
   @Prop({ type: Date, required: true })
   appliedAt!: Date;
 
@@ -109,5 +114,5 @@ applicationSchema.index(
   { user: 1, vacancy: 1 },
   { unique: true, partialFilterExpression: { user: { $exists: true } } },
 );
-applicationSchema.index({ vacancy: 1, appliedAt: -1 });
-applicationSchema.index({ user: 1, appliedAt: -1 });
+applicationSchema.index({ vacancy: 1, appliedAt: -1, _id: -1 });
+applicationSchema.index({ user: 1, appliedAt: -1, _id: -1 });
