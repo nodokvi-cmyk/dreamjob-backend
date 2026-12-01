@@ -1,6 +1,9 @@
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
-import { toBoolean, trim } from '../../shared/transforms/string.transforms.js';
+import {
+  toBoolean,
+  trimMultipartText,
+} from '../../shared/transforms/string.transforms.js';
 import { MaxWords } from '../../shared/validation/max-words.js';
 import {
   MAX_APPLICATION_MESSAGE_LENGTH,
@@ -9,7 +12,7 @@ import {
 
 export class ApplyDto {
   @IsOptional()
-  @Transform(trim)
+  @Transform(trimMultipartText)
   @IsString()
   @MaxLength(MAX_APPLICATION_MESSAGE_LENGTH)
   @MaxWords(MAX_APPLICATION_MESSAGE_WORDS)
