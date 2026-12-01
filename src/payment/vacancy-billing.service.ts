@@ -24,7 +24,11 @@ import {
   VacancyStatus,
 } from '../vacancies/schema/vacancy.schema.js';
 import { vacancyViewStatus } from '../vacancies/vacancy-status.js';
-import { claimPayment } from './claim-payment.js';
+import {
+  claimPayment,
+  PAYMENT_IN_PROGRESS,
+  takeOverStaleClaim,
+} from './claim-payment.js';
 import {
   CHECKOUT_PAYMENT_METHODS,
   isPaidPlan,
@@ -38,6 +42,7 @@ import {
 } from './schema/payment.schema.js';
 import { STRIPE_CLIENT } from './stripe-client.js';
 import { ensureStripeCustomer } from './stripe-customer.js';
+import { isTemporaryStripeError } from './stripe-errors.js';
 
 export type FulfillOutcome = 'applied' | 'credited' | 'claimed' | 'ignored';
 
@@ -53,15 +58,6 @@ export type VacancyBillingResult =
   | { kind: 'checkout'; checkoutUrl: string };
 
 const WINDOW_MS = VACANCY_WINDOW_DAYS * MS_PER_DAY;
-const CLAIM_IN_PROGRESS_MS = 15 * 60 * 1000;
-
-function isTemporaryStripeError(error: unknown): boolean {
-  return (
-    error instanceof Stripe.errors.StripeConnectionError ||
-    error instanceof Stripe.errors.StripeAPIError ||
-    error instanceof Stripe.errors.StripeRateLimitError
-  );
-}
 
 @Injectable()
 export class VacancyBillingService {
@@ -645,11 +641,11 @@ export class VacancyBillingService {
     }
 
     const paid = this.paidCheckout(session);
-    const claim = paid ? await this.takeOverStaleClaim(session.id) : 'busy';
+    const claim = paid
+      ? await takeOverStaleClaim(this.paymentModel, session.id)
+      : 'busy';
     if (claim === 'busy' || !paid) {
-      throw new ConflictException(
-        'Payment is being processed, try again in a moment',
-      );
+      throw new ConflictException(PAYMENT_IN_PROGRESS);
     }
     if (claim === 'taken') {
       await this.completeClaimed(session.id, paid);
@@ -666,26 +662,6 @@ export class VacancyBillingService {
     const vacancy = await this.vacancyModel.findById(id).lean<VacancyRecord>();
     if (!vacancy) throw new NotFoundException('Vacancy not found');
     return vacancy;
-  }
-
-  private async takeOverStaleClaim(
-    sessionId: string,
-  ): Promise<'taken' | 'busy' | 'finished'> {
-    const taken = await this.paymentModel.collection.findOneAndUpdate(
-      {
-        stripeSessionId: sessionId,
-        inProgress: true,
-        createdAt: { $lte: new Date(Date.now() - CLAIM_IN_PROGRESS_MS) },
-      },
-      { $set: { createdAt: new Date() } },
-    );
-    if (taken !== null) return 'taken';
-
-    const claim = await this.paymentModel
-      .findOne({ stripeSessionId: sessionId })
-      .select('inProgress')
-      .lean<Pick<Payment, 'inProgress'>>();
-    return !claim || claim.inProgress ? 'busy' : 'finished';
   }
 
   private async reusableSessionUrl(
@@ -712,9 +688,7 @@ export class VacancyBillingService {
       throw error;
     }
     if (session.status === 'complete' && session.payment_status === 'paid') {
-      throw new ConflictException(
-        'Payment is being processed, try again in a moment',
-      );
+      throw new ConflictException(PAYMENT_IN_PROGRESS);
     }
     if (session.status !== 'open') return undefined;
 
