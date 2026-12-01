@@ -9,6 +9,7 @@ export interface ThrottleLimit {
 
 export interface ThrottleOptions {
   default: ThrottleLimit;
+  frontend?: ThrottleLimit;
   shared?: boolean;
   trustVisitorIp?: boolean;
 }

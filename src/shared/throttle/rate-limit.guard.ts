@@ -63,14 +63,18 @@ export class RateLimitGuard implements CanActivate {
     const options = this.reflector.getAllAndOverride<
       ThrottleOptions | undefined
     >(THROTTLE_KEY, [context.getHandler(), context.getClass()]);
-    const { limit, ttl } = options?.default ?? DEFAULT_LIMIT;
-
     const request = context.switchToHttp().getRequest<ThrottledRequest>();
+    const frontendLimit =
+      options?.frontend && this.isFromFrontend(request)
+        ? options.frontend
+        : undefined;
+    const { limit, ttl } = frontendLimit ?? options?.default ?? DEFAULT_LIMIT;
     const now = Date.now();
     const ip = options?.trustVisitorIp
       ? this.visitorIp(request)
       : (request.ip ?? 'unknown');
-    const key = `${ip}:${context.getClass().name}:${context.getHandler().name}`;
+    const caller = frontendLimit ? `frontend:${ip}` : ip;
+    const key = `${caller}:${context.getClass().name}:${context.getHandler().name}`;
 
     if (
       this.buckets.size > SWEEP_THRESHOLD &&
@@ -97,14 +101,16 @@ export class RateLimitGuard implements CanActivate {
 
   private visitorIp(request: ThrottledRequest): string {
     const fallback = request.ip ?? 'unknown';
-    const secret = headerValue(request.headers, 'x-frontend-secret');
     const visitor = headerValue(request.headers, 'x-visitor-ip')?.trim();
-    if (!secret || !visitor || isIP(visitor) === 0) {
+    if (!visitor || isIP(visitor) === 0) {
       return fallback;
     }
-    return timingSafeEqual(digest(secret), this.secretDigest)
-      ? visitor
-      : fallback;
+    return this.isFromFrontend(request) ? visitor : fallback;
+  }
+
+  private isFromFrontend(request: ThrottledRequest): boolean {
+    const secret = headerValue(request.headers, 'x-frontend-secret');
+    return !!secret && timingSafeEqual(digest(secret), this.secretDigest);
   }
 
   private takeLocal(
