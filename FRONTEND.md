@@ -40,10 +40,10 @@ Visible occurrences found in the frontend `src/` on 2026-11-04 (change each to G
 ## Base
 
 - Backend: `https://dreamjob-backend.vercel.app` (local `http://localhost:3000`). Frontend env `NEXT_PUBLIC_API_URL` or `VITE_API_URL`.
-- Auth: `Authorization: Bearer <token>`. Token from sign-in, verify-email or Google, kept in `localStorage['token']`, valid 1 hour.
+- Auth: `Authorization: Bearer <token>`. Token from sign-in, verify-email or Google, kept in `localStorage['token']`, valid 1 hour. A token of a deleted account, or one whose role changed, answers 401 on every route that needs a login (2026-12-01), except `GET /auth/me` and the two password routes, which answer 404 for a deleted account.
 - One `services/api.ts` wrapper adds the header and throws `Error(message)` on non-2xx. Error body: `{ statusCode, message, error }`; `message` can be a string or a string array (validation).
 - One service module per backend resource. Global state in contexts (`AuthContext`). Gate pages with `ProtectedRoute` and `AdminRoute`.
-- Rate limit: 429 `Too Many Requests` (30 per minute per IP, 5 per minute on sensitive routes, 20 per minute on the applicant status change, 10 per minute on file uploads: avatar, CV, logo, vacancy photos and create, publication CV and cover letter). Show a calm "try again in a minute".
+- Rate limit: 429 `Too Many Requests` (30 per minute per IP, 5 per minute on sensitive routes, 20 per minute on the applicant status change, 10 per minute on file uploads: avatar, CV, logo, vacancy photos and create, publication CV and cover letter). Show a calm "try again in a minute". Sign-up, resend-code and forgot-password (users and companies together) also allow 30 requests a day per IP: 429 `Too many requests today, try again tomorrow`, show that message as it is (2026-12-01).
 - Lists return `{ items, total, page, take }`. Query `page` (default 1, max 100000; above that 400), `take` (default 10, max 30).
 - Roles in the token: `user`, `admin`, `company`. `GET /auth/me` tells which one you are.
 - **Salary display (decided 2026-11-15):** one shared component for vacancies and publications, on every card, detail page, list and board. `salaryMin` and `salaryMax` are each `null` when not set and independent of each other:
@@ -65,7 +65,7 @@ Visible occurrences found in the frontend `src/` on 2026-11-04 (change each to G
 | `POST sign-in` | `email`, `password` | `{ token }`, generic 401 on any failure |
 | `POST forgot-password` | `email` | generic message |
 | `POST reset-password` | `email`, `code`, `newPassword`, `confirmNewPassword` | `{ message }`, then sign in |
-| `POST google` | `idToken` | `{ token }`; 401 `Google sign-in failed` when Google rejects the token, the email is not verified by Google, or the email is longer than 128 characters |
+| `POST google` | `idToken` | `{ token }`; 401 `Google sign-in failed` when Google rejects the token, the email is not verified by Google, or the email is longer than 128 characters; 503 `Google sign-in is unavailable, try again in a moment` when the backend cannot reach Google (2026-12-01) |
 | `GET /auth/me` | none | the account, plus `passwordSetupRequired`; companies also `isProfileComplete` |
 
 - **Visitor IP on the two Google calls (`POST /auth/users/google`, `POST /auth/companies/google`):** these are made by the Next server, so the backend sees only the frontend's IP and all visitors would share one 20/min limit. On these two calls only, the Next server must send two extra headers: `X-Visitor-IP` (the visitor's IP, taken from the incoming request's `x-forwarded-for` first value) and `X-Frontend-Secret` (the value of the server-only env `FRONTEND_SHARED_SECRET`, never `NEXT_PUBLIC_`, never sent to the browser). The backend counts the limit per `X-Visitor-IP` only when the secret matches and the IP is valid; otherwise it uses the caller's IP, so a missing header still works but shares one limit. Apart from the public page reads below, every other call needs no change.
