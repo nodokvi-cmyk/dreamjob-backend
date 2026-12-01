@@ -254,9 +254,7 @@ All amounts are USD. Stripe hosts every payment page: the frontend only redirect
 Built: apply, reapply and withdraw (users), the user's own list, the company's applicant list, status changes by the company, links to the application files, and `myApplication` on vacancy cards and the details page (see "Lists return light cards" under Vacancies).
 
 **Apply or reapply:** `POST /vacancies/:id/applications`, `multipart/form-data`. All fields are optional, so a user can apply with nothing at all:
-- `message`: text, at most 100 words and 800 characters (trimmed; empty means no message). The multipart line breaks (`
-`) are turned into `
-` before the check (2026-12-01), so a line break counts as one character like in the textarea and the stored message compares equal to the typed one.
+- `message`: text, at most 100 words and 800 characters (trimmed; empty means no message). Browsers send each line break in multipart text as CRLF; the backend turns it into LF before the check (2026-12-01), so a line break counts as one character like in the textarea and the stored message compares equal to the typed one.
 - `useProfileCv`: `true` or `false`. `true` attaches a copy of the user's profile CV.
 - `cv`: one PDF file, at most 2 MB. Do not send it together with `useProfileCv: true` (400).
 - `coverLetter`: one PDF file, at most 2 MB.
