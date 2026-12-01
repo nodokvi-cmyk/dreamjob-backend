@@ -36,16 +36,17 @@ export class OptionalAuthGuard implements CanActivate {
 
     if (!isJwtPayload(payload)) return true;
 
-    let blocked = true;
+    let active = false;
     try {
-      blocked = await this.passwordSetupService.isBlocked(
+      const state = await this.passwordSetupService.accountState(
         payload.accountId,
         payload.accountRole,
       );
+      active = state === 'active';
     } catch (error: unknown) {
       this.warnLockCheckFailed(error);
     }
-    if (blocked) return true;
+    if (!active) return true;
 
     request.accountId = payload.accountId;
     request.accountRole = payload.accountRole;

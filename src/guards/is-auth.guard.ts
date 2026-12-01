@@ -45,14 +45,15 @@ export class IsAuthGuard implements CanActivate {
       context.getHandler(),
     );
 
-    if (
-      !allowsPasswordSetup &&
-      (await this.passwordSetupService.isBlocked(
+    if (!allowsPasswordSetup) {
+      const state = await this.passwordSetupService.accountState(
         payload.accountId,
         payload.accountRole,
-      ))
-    ) {
-      throw passwordSetupRequiredError();
+      );
+      if (state === 'gone') {
+        throw new UnauthorizedException('Permission denied');
+      }
+      if (state === 'locked') throw passwordSetupRequiredError();
     }
 
     request.accountId = payload.accountId;
