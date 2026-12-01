@@ -12,6 +12,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { trim, trimEach } from '../../shared/transforms/string.transforms.js';
+import { MaxTextLength } from '../../shared/validation/max-text-length.js';
 import { CreateUserDto } from '../../users/dto/create-user.dto.js';
 import { DirectorDto } from './director.dto.js';
 
@@ -22,26 +23,26 @@ export class CreateCompanyDto extends PickType(CreateUserDto, [
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(128)
+  @MaxTextLength(128)
   companyName!: string;
 
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(128)
+  @MaxTextLength(128)
   location?: string;
 
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(2000)
+  @MaxTextLength(2000)
   description!: string;
 
   @IsOptional()
   @ValidateIf((_: unknown, value: unknown) => value !== '')
   @Transform(trim)
   @IsUrl({ require_protocol: true, protocols: ['http', 'https'] })
-  @MaxLength(256)
+  @MaxTextLength(256)
   website?: string;
 
   @IsOptional()

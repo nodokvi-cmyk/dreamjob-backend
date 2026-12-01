@@ -19,6 +19,7 @@ import {
   toTrimmedList,
   trim,
 } from '../../shared/transforms/string.transforms.js';
+import { MaxTextLength } from '../../shared/validation/max-text-length.js';
 import {
   Currency,
   EmploymentType,
@@ -34,13 +35,13 @@ export class CreateVacancyDto {
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(128)
+  @MaxTextLength(128)
   title!: string;
 
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(5000)
+  @MaxTextLength(5000)
   description!: string;
 
   @Transform(trim)
@@ -56,7 +57,7 @@ export class CreateVacancyDto {
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(128)
+  @MaxTextLength(128)
   location?: string;
 
   @IsOptional()

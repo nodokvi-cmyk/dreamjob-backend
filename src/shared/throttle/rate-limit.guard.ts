@@ -92,16 +92,17 @@ export class RateLimitGuard implements CanActivate {
     }
 
     const shared = options?.shared ?? false;
-    if (!(await this.take(key, { limit, ttl }, shared, now))) {
+    if (!(await this.take(key, { limit, ttl }, shared, now, now + ttl))) {
       throw tooManyRequests();
     }
 
     const daily = options?.daily;
-    if (
-      daily &&
-      !(await this.take(`${caller}:${daily.scope}`, daily, shared, now))
-    ) {
-      throw tooManyToday();
+    if (daily) {
+      const dailyKey = `${caller}:${daily.scope}`;
+      const windowEnd = (Math.floor(now / daily.ttl) + 1) * daily.ttl;
+      if (!(await this.take(dailyKey, daily, shared, now, windowEnd))) {
+        throw tooManyToday();
+      }
     }
     return true;
   }
@@ -111,8 +112,9 @@ export class RateLimitGuard implements CanActivate {
     { limit, ttl }: ThrottleLimit,
     shared: boolean,
     now: number,
+    resetAt: number,
   ): Promise<boolean> {
-    if (!this.takeLocal(key, limit, ttl, now)) return false;
+    if (!this.takeLocal(key, limit, now, resetAt)) return false;
     if (!shared) return true;
 
     const sharedCount = await this.sharedCounter.increment(key, ttl, now);
@@ -136,12 +138,12 @@ export class RateLimitGuard implements CanActivate {
   private takeLocal(
     key: string,
     limit: number,
-    ttl: number,
     now: number,
+    resetAt: number,
   ): boolean {
     const bucket = this.buckets.get(key);
     if (!bucket || bucket.resetAt <= now) {
-      this.buckets.set(key, { count: 1, resetAt: now + ttl });
+      this.buckets.set(key, { count: 1, resetAt });
       return true;
     }
 

@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
-import { IsMongoId, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsMongoId, IsOptional, IsString } from 'class-validator';
 import { trim } from '../../shared/transforms/string.transforms.js';
+import { MaxTextLength } from '../../shared/validation/max-text-length.js';
 import { MaxWords } from '../../shared/validation/max-words.js';
 import {
   MAX_INVITATION_MESSAGE_LENGTH,
@@ -14,7 +15,7 @@ export class CreateInvitationDto {
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(MAX_INVITATION_MESSAGE_LENGTH)
+  @MaxTextLength(MAX_INVITATION_MESSAGE_LENGTH)
   @MaxWords(MAX_INVITATION_MESSAGE_WORDS)
   message?: string;
 }

@@ -10,6 +10,7 @@ import { IsAuthGuard } from '../guards/is-auth.guard.js';
 import { RolesGuard } from '../guards/roles.guard.js';
 import { AccountId } from '../shared/decorators/account-id.decorator.js';
 import { Roles } from '../shared/decorators/roles.decorator.js';
+import { codeEmailThrottle } from '../shared/throttle/code-email-throttle.js';
 import { strictThrottle } from '../shared/throttle/strict-throttle.js';
 import { Throttle } from '../shared/throttle/throttle.decorator.js';
 import { AuthRole } from '../shared/types/auth-role.js';
@@ -25,6 +26,7 @@ export class EmailChangeController {
 
   @Post('users/email-change/request')
   @HttpCode(HttpStatus.OK)
+  @Throttle(codeEmailThrottle)
   @Roles(AuthRole.USER, AuthRole.ADMIN)
   requestUserEmailChange(
     @AccountId() accountId: string,
@@ -38,6 +40,7 @@ export class EmailChangeController {
 
   @Post('users/email-change/confirm-current')
   @HttpCode(HttpStatus.OK)
+  @Throttle(codeEmailThrottle)
   @Roles(AuthRole.USER, AuthRole.ADMIN)
   confirmUserCurrentEmail(
     @AccountId() accountId: string,
@@ -58,6 +61,7 @@ export class EmailChangeController {
 
   @Post('users/email-change/resend-new')
   @HttpCode(HttpStatus.OK)
+  @Throttle(codeEmailThrottle)
   @Roles(AuthRole.USER, AuthRole.ADMIN)
   resendUserNewEmailCode(@AccountId() accountId: string) {
     return this.emailChangeService.resendUserNewEmailCode(accountId);
@@ -65,6 +69,7 @@ export class EmailChangeController {
 
   @Post('companies/email-change/resend-new')
   @HttpCode(HttpStatus.OK)
+  @Throttle(codeEmailThrottle)
   @Roles(AuthRole.COMPANY)
   resendCompanyNewEmailCode(@AccountId() accountId: string) {
     return this.emailChangeService.resendCompanyNewEmailCode(accountId);
@@ -72,6 +77,7 @@ export class EmailChangeController {
 
   @Post('companies/email-change/request')
   @HttpCode(HttpStatus.OK)
+  @Throttle(codeEmailThrottle)
   @Roles(AuthRole.COMPANY)
   requestCompanyEmailChange(
     @AccountId() accountId: string,
@@ -85,6 +91,7 @@ export class EmailChangeController {
 
   @Post('companies/email-change/confirm-current')
   @HttpCode(HttpStatus.OK)
+  @Throttle(codeEmailThrottle)
   @Roles(AuthRole.COMPANY)
   confirmCompanyCurrentEmail(
     @AccountId() accountId: string,

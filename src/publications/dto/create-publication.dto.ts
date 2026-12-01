@@ -18,6 +18,7 @@ import {
   toTrimmedList,
   trim,
 } from '../../shared/transforms/string.transforms.js';
+import { MaxTextLength } from '../../shared/validation/max-text-length.js';
 import { MaxWords } from '../../shared/validation/max-words.js';
 import {
   Currency,
@@ -31,13 +32,13 @@ export class CreatePublicationDto {
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(128)
+  @MaxTextLength(128)
   title!: string;
 
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(3000)
+  @MaxTextLength(3000)
   @MaxWords(500)
   about!: string;
 
