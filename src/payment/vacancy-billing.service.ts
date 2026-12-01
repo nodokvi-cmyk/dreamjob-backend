@@ -13,6 +13,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import Stripe from 'stripe';
 import { Company } from '../companies/schema/company.schema.js';
+import { endOfTbilisiDay } from '../shared/time/tbilisi-day.js';
 import { BillingPlan } from '../shared/types/billing-plan.js';
 import {
   CreditSource,
@@ -166,16 +167,17 @@ export class VacancyBillingService {
       current.windowPausedAt,
       now,
     );
-    if (deadline.getTime() <= currentEnd.getTime()) {
+    if (deadline.getTime() <= endOfTbilisiDay(currentEnd).getTime()) {
       const extended = await this.saveExtension(current, { deadline });
       await this.expireCheckoutQuietly(current.checkoutSessionId);
       return { kind: 'done', vacancy: extended };
     }
 
     const windowEnd = this.paidWindowEnd(currentEnd, now);
-    if (deadline.getTime() > windowEnd.getTime()) {
+    const latestDeadline = endOfTbilisiDay(windowEnd);
+    if (deadline.getTime() > latestDeadline.getTime()) {
       throw new BadRequestException(
-        `A paid extension can move the deadline to ${windowEnd.toISOString()} at most`,
+        `A paid extension can move the deadline to ${latestDeadline.toISOString()} at most`,
       );
     }
 
@@ -508,7 +510,7 @@ export class VacancyBillingService {
     );
     if (
       deadline.getTime() <= Math.max(vacancy.deadline.getTime(), now) ||
-      deadline.getTime() > windowEnd.getTime()
+      deadline.getTime() > endOfTbilisiDay(windowEnd).getTime()
     ) {
       return false;
     }
