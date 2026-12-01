@@ -133,7 +133,7 @@ export class EmailChangeService {
     );
     await this.assertEmailAvailable(pendingEmail);
 
-    return this.sendNewEmailCode(store, accountId, pendingEmail);
+    return this.sendNewEmailCode(store, accountId, account, pendingEmail);
   }
 
   private async resendNewEmailCode(
@@ -153,22 +153,27 @@ export class EmailChangeService {
     this.assertCooldownPassed(account);
     await this.assertEmailAvailable(pendingEmail);
 
-    return this.sendNewEmailCode(store, accountId, pendingEmail);
+    return this.sendNewEmailCode(store, accountId, account, pendingEmail);
   }
 
   private async sendNewEmailCode(
     store: EmailChangeStore,
     accountId: string,
+    { OTPCode, OTPPurpose }: EmailChangeAccount,
     pendingEmail: string,
   ): Promise<{ message: string }> {
     const { code, expiresAt } = this.emailSender.createVerificationCode();
     await this.emailSender.sendEmailChangeNewCode(pendingEmail, code);
-    await store.setEmailChangeCode(
+    const saved = await store.setEmailChangeCode(
       accountId,
+      { pendingEmail, OTPCode, OTPPurpose },
       hashOtp(code, this.otpSecret()),
       expiresAt,
       OtpPurpose.NEW_EMAIL_CHANGE,
     );
+    if (!saved) {
+      throw new ConflictException('Email change was updated, try again');
+    }
 
     return { message: 'Verification code sent to your new email' };
   }
