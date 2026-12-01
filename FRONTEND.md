@@ -83,7 +83,7 @@ Visible occurrences found in the frontend `src/` on 2026-11-04 (change each to G
 
 ## Email change (authenticated, `/auth/users/email-change/...` or `/auth/companies/email-change/...`)
 
-`request { newEmail }` (code to the current email) then `confirm-current { code }` (code to the new email) then `confirm-new { code }`. `resend-new` has no body. Login email changes only at the last step, which also disconnects the Google account (2026-12-01): call `GET /auth/me` again after `confirm-new`, and when `passwordSetupRequired` is now true go to the set-password step (the account only used Google before). Admins are stored as users, so they change their email with the same `/auth/users/email-change/...` routes (offer it on the admin's profile too).
+`request { newEmail }` (code to the current email) then `confirm-current { code }` (code to the new email) then `confirm-new { code }`. `resend-new` has no body. `confirm-current` and `resend-new` answer 409 `Email change was updated, try again` when the change was restarted or its code replaced by another request at the same moment (2026-12-01): show the message and let the person start the change again. Login email changes only at the last step, which also disconnects the Google account (2026-12-01): call `GET /auth/me` again after `confirm-new`, and when `passwordSetupRequired` is now true go to the set-password step (the account only used Google before). Admins are stored as users, so they change their email with the same `/auth/users/email-change/...` routes (offer it on the admin's profile too).
 
 ## Users (`/users`)
 
