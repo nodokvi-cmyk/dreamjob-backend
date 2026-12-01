@@ -12,6 +12,7 @@ import { IsAuthGuard } from '../guards/is-auth.guard.js';
 import { AllowPasswordSetup } from '../shared/decorators/allow-password-setup.decorator.js';
 import { AccountId } from '../shared/decorators/account-id.decorator.js';
 import { AccountRole } from '../shared/decorators/account-role.decorator.js';
+import { codeEmailThrottle } from '../shared/throttle/code-email-throttle.js';
 import { moderateThrottle } from '../shared/throttle/moderate-throttle.js';
 import { strictThrottle } from '../shared/throttle/strict-throttle.js';
 import { Throttle } from '../shared/throttle/throttle.decorator.js';
@@ -29,7 +30,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('users/sign-up')
-  @Throttle(strictThrottle)
+  @Throttle(codeEmailThrottle)
   signUpUser(@Body() createUserDto: CreateUserDto) {
     return this.authService.signUpUser(createUserDto);
   }
@@ -50,7 +51,7 @@ export class AuthController {
 
   @Post('users/resend-code')
   @HttpCode(HttpStatus.OK)
-  @Throttle(strictThrottle)
+  @Throttle(codeEmailThrottle)
   resendUserCode(@Body() emailDto: EmailDto) {
     return this.authService.resendUserCode(emailDto);
   }
@@ -70,7 +71,7 @@ export class AuthController {
   }
 
   @Post('companies/sign-up')
-  @Throttle(strictThrottle)
+  @Throttle(codeEmailThrottle)
   signUpCompany(@Body() createCompanyDto: CreateCompanyDto) {
     return this.authService.signUpCompany(createCompanyDto);
   }
@@ -91,14 +92,14 @@ export class AuthController {
 
   @Post('companies/resend-code')
   @HttpCode(HttpStatus.OK)
-  @Throttle(strictThrottle)
+  @Throttle(codeEmailThrottle)
   resendCompanyCode(@Body() emailDto: EmailDto) {
     return this.authService.resendCompanyCode(emailDto);
   }
 
   @Post('users/forgot-password')
   @HttpCode(HttpStatus.OK)
-  @Throttle(strictThrottle)
+  @Throttle(codeEmailThrottle)
   forgotUserPassword(@Body() emailDto: EmailDto) {
     return this.authService.forgotUserPassword(emailDto);
   }
@@ -112,7 +113,7 @@ export class AuthController {
 
   @Post('companies/forgot-password')
   @HttpCode(HttpStatus.OK)
-  @Throttle(strictThrottle)
+  @Throttle(codeEmailThrottle)
   forgotCompanyPassword(@Body() emailDto: EmailDto) {
     return this.authService.forgotCompanyPassword(emailDto);
   }
