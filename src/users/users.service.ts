@@ -25,7 +25,10 @@ import { hashChangedPassword } from '../shared/crypto/change-password.js';
 import { ChangePasswordDto } from '../shared/dto/change-password.dto.js';
 import { PaginationDto } from '../shared/dto/pagination.dto.js';
 import { AuthRole } from '../shared/types/auth-role.js';
-import type { EmailChangeStore } from '../shared/types/email-change-store.js';
+import type {
+  EmailChangeStage,
+  EmailChangeStore,
+} from '../shared/types/email-change-store.js';
 import type { Viewer } from '../shared/types/viewer.js';
 import { otpAttemptsLeftFilter } from '../shared/crypto/otp-attempts.js';
 import { OtpPurpose } from '../shared/types/otp-purpose.js';
@@ -403,12 +406,13 @@ export class UsersService implements EmailChangeStore {
 
   async setEmailChangeCode(
     id: string,
+    { pendingEmail, OTPCode, OTPPurpose }: EmailChangeStage,
     otpHash: string,
     expiresAt: Date,
     purpose: OtpPurpose,
-  ): Promise<void> {
-    await this.userModel.updateOne(
-      { _id: id },
+  ): Promise<boolean> {
+    const { matchedCount } = await this.userModel.updateOne(
+      { _id: id, pendingEmail, OTPCode, OTPPurpose },
       {
         $set: {
           OTPCode: otpHash,
@@ -418,6 +422,7 @@ export class UsersService implements EmailChangeStore {
         },
       },
     );
+    return matchedCount > 0;
   }
 
   async completeEmailChange(id: string, email: string): Promise<void> {
@@ -426,6 +431,7 @@ export class UsersService implements EmailChangeStore {
       {
         $set: { email },
         $unset: {
+          googleId: 1,
           pendingEmail: 1,
           OTPCode: 1,
           OTPCodeExpirationDate: 1,
