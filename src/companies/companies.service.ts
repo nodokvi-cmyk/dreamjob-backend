@@ -37,7 +37,10 @@ import { ChangePasswordDto } from '../shared/dto/change-password.dto.js';
 import { PaginationDto } from '../shared/dto/pagination.dto.js';
 import { AuthRole } from '../shared/types/auth-role.js';
 import { BillingPlan } from '../shared/types/billing-plan.js';
-import type { EmailChangeStore } from '../shared/types/email-change-store.js';
+import type {
+  EmailChangeStage,
+  EmailChangeStore,
+} from '../shared/types/email-change-store.js';
 import { otpAttemptsLeftFilter } from '../shared/crypto/otp-attempts.js';
 import { OtpPurpose } from '../shared/types/otp-purpose.js';
 import {
@@ -520,12 +523,13 @@ export class CompaniesService implements EmailChangeStore {
 
   async setEmailChangeCode(
     id: string,
+    { pendingEmail, OTPCode, OTPPurpose }: EmailChangeStage,
     otpHash: string,
     expiresAt: Date,
     purpose: OtpPurpose,
-  ): Promise<void> {
-    await this.companyModel.updateOne(
-      { _id: id },
+  ): Promise<boolean> {
+    const { matchedCount } = await this.companyModel.updateOne(
+      { _id: id, pendingEmail, OTPCode, OTPPurpose },
       {
         $set: {
           OTPCode: otpHash,
@@ -535,6 +539,7 @@ export class CompaniesService implements EmailChangeStore {
         },
       },
     );
+    return matchedCount > 0;
   }
 
   async completeEmailChange(id: string, email: string): Promise<void> {
@@ -543,6 +548,7 @@ export class CompaniesService implements EmailChangeStore {
       {
         $set: { email },
         $unset: {
+          googleId: 1,
           pendingEmail: 1,
           OTPCode: 1,
           OTPCodeExpirationDate: 1,
