@@ -605,9 +605,9 @@ export class VacanciesService {
     return this.toResponse(closed, true);
   }
 
-  async approve(id: string) {
+  async approve(id: string, reviewedVersion?: Date) {
     const now = new Date();
-    const vacancy = await this.findReviewable(id, now);
+    const vacancy = await this.findReviewable(id, now, reviewedVersion);
     const companyApproved = await this.companyModel.exists({
       _id: vacancy.company,
       approved: true,
@@ -662,9 +662,9 @@ export class VacanciesService {
     return this.toResponse(approved, true);
   }
 
-  async reject(id: string, reason?: string) {
+  async reject(id: string, reason?: string, reviewedVersion?: Date) {
     const now = new Date();
-    const vacancy = await this.findReviewable(id, now);
+    const vacancy = await this.findReviewable(id, now, reviewedVersion);
     const refund = this.refundableSource(vacancy);
 
     const set: Partial<
@@ -897,7 +897,11 @@ export class VacanciesService {
     return this.connection.transaction(work);
   }
 
-  private async findReviewable(id: string, now: Date): Promise<VacancyRecord> {
+  private async findReviewable(
+    id: string,
+    now: Date,
+    reviewedVersion?: Date,
+  ): Promise<VacancyRecord> {
     const vacancy = await this.vacancyModel
       .findOne({
         _id: id,
@@ -907,6 +911,12 @@ export class VacanciesService {
       })
       .lean<VacancyRecord>();
     if (!vacancy) throw await this.reviewError(id);
+    if (
+      reviewedVersion &&
+      reviewedVersion.getTime() !== vacancy.updatedAt.getTime()
+    ) {
+      throw new ConflictException('Vacancy changed, try again');
+    }
 
     return vacancy;
   }

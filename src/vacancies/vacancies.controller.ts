@@ -29,7 +29,9 @@ import { AccountRole } from '../shared/decorators/account-role.decorator.js';
 import { OptionalViewer } from '../shared/decorators/optional-viewer.decorator.js';
 import { Roles } from '../shared/decorators/roles.decorator.js';
 import { IsValidMongoIdDto } from '../shared/dto/is-valid-mongo-id.dto.js';
+import { ReviewedVersionDto } from '../shared/dto/reviewed-version.dto.js';
 import { withPublicCache } from '../shared/http/public-cache.js';
+import { publicReadThrottle } from '../shared/throttle/public-read-throttle.js';
 import { strictThrottle } from '../shared/throttle/strict-throttle.js';
 import { Throttle } from '../shared/throttle/throttle.decorator.js';
 import { uploadThrottle } from '../shared/throttle/upload-throttle.js';
@@ -57,6 +59,7 @@ export class VacanciesController {
   constructor(private readonly vacanciesService: VacanciesService) {}
 
   @Get()
+  @Throttle(publicReadThrottle)
   @UseGuards(OptionalAuthGuard)
   findAll(
     @Query() query: PublicVacanciesFilterDto,
@@ -95,6 +98,7 @@ export class VacanciesController {
   }
 
   @Get(':id')
+  @Throttle(publicReadThrottle)
   @UseGuards(OptionalAuthGuard)
   findOne(
     @Param() { id }: IsValidMongoIdDto,
@@ -149,8 +153,11 @@ export class VacanciesController {
   @Patch(':id/approve')
   @UseGuards(IsAuthGuard, RolesGuard)
   @Roles(AuthRole.ADMIN)
-  approve(@Param() { id }: IsValidMongoIdDto) {
-    return this.vacanciesService.approve(id);
+  approve(
+    @Param() { id }: IsValidMongoIdDto,
+    @Body() { updatedAt }: ReviewedVersionDto,
+  ) {
+    return this.vacanciesService.approve(id, updatedAt);
   }
 
   @Patch(':id/reject')
@@ -158,9 +165,9 @@ export class VacanciesController {
   @Roles(AuthRole.ADMIN)
   reject(
     @Param() { id }: IsValidMongoIdDto,
-    @Body() { reason }: RejectVacancyDto,
+    @Body() { reason, updatedAt }: RejectVacancyDto,
   ) {
-    return this.vacanciesService.reject(id, reason);
+    return this.vacanciesService.reject(id, reason, updatedAt);
   }
 
   @Patch(':id')
