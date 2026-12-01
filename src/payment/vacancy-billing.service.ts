@@ -103,28 +103,18 @@ export class VacancyBillingService {
       };
     }
 
-    const submitted = await this.vacancyModel
-      .findOneAndUpdate(
-        {
-          _id: current._id,
-          company: companyId,
-          status: VacancyStatus.PENDING,
-          submittedAt: { $exists: false },
-        },
-        {
-          $set: { submittedAt: new Date(), creditSource: source },
-          $unset: { checkoutSessionId: 1 },
-        },
-        { returnDocument: 'after' },
-      )
-      .lean<VacancyRecord>();
-    if (!submitted) {
+    try {
+      const submitted = await this.saveSubmission(
+        current._id,
+        companyId,
+        source,
+      );
+      await this.expireCheckoutQuietly(current.checkoutSessionId);
+      return { kind: 'done', vacancy: submitted };
+    } catch (error: unknown) {
       await this.giveBack(companyId, source);
-      throw new ConflictException('Vacancy changed, try again');
+      throw error;
     }
-
-    await this.expireCheckoutQuietly(current.checkoutSessionId);
-    return { kind: 'done', vacancy: submitted };
   }
 
   async extend(
@@ -419,6 +409,31 @@ export class VacancyBillingService {
     return new Date(
       windowEnd.getTime() + Math.max(now - pausedAt.getTime(), 0),
     );
+  }
+
+  private async saveSubmission(
+    vacancyId: Types.ObjectId,
+    companyId: string,
+    source: CreditSource,
+  ): Promise<VacancyRecord> {
+    const submitted = await this.vacancyModel
+      .findOneAndUpdate(
+        {
+          _id: vacancyId,
+          company: companyId,
+          status: VacancyStatus.PENDING,
+          submittedAt: { $exists: false },
+        },
+        {
+          $set: { submittedAt: new Date(), creditSource: source },
+          $unset: { checkoutSessionId: 1 },
+        },
+        { returnDocument: 'after' },
+      )
+      .lean<VacancyRecord>();
+    if (!submitted) throw new ConflictException('Vacancy changed, try again');
+
+    return submitted;
   }
 
   private async saveExtension(
