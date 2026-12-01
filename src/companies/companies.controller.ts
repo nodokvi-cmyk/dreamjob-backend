@@ -28,6 +28,7 @@ import { ChangePasswordDto } from '../shared/dto/change-password.dto.js';
 import { IsValidMongoIdDto } from '../shared/dto/is-valid-mongo-id.dto.js';
 import { PaginationDto } from '../shared/dto/pagination.dto.js';
 import { withPublicCache } from '../shared/http/public-cache.js';
+import { publicReadThrottle } from '../shared/throttle/public-read-throttle.js';
 import { strictThrottle } from '../shared/throttle/strict-throttle.js';
 import { Throttle } from '../shared/throttle/throttle.decorator.js';
 import { uploadThrottle } from '../shared/throttle/upload-throttle.js';
@@ -56,6 +57,7 @@ export class CompaniesController {
   }
 
   @Get('public')
+  @Throttle(publicReadThrottle)
   listPublic(@Query() filter: CompanyFilterDto) {
     return this.companiesService.listPublic(filter);
   }
@@ -68,6 +70,7 @@ export class CompaniesController {
   }
 
   @Get(':id/profile')
+  @Throttle(publicReadThrottle)
   @UseGuards(OptionalAuthGuard)
   getPublicProfile(
     @Param() { id }: IsValidMongoIdDto,
