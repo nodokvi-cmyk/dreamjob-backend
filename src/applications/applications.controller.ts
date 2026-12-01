@@ -22,6 +22,7 @@ import { AccountRole } from '../shared/decorators/account-role.decorator.js';
 import { Roles } from '../shared/decorators/roles.decorator.js';
 import { IsValidMongoIdDto } from '../shared/dto/is-valid-mongo-id.dto.js';
 import { strictThrottle } from '../shared/throttle/strict-throttle.js';
+import { applicationStatusThrottle } from '../shared/throttle/application-status-throttle.js';
 import { Throttle } from '../shared/throttle/throttle.decorator.js';
 import { AuthRole } from '../shared/types/auth-role.js';
 import { ApplicationsService } from './applications.service.js';
@@ -29,6 +30,7 @@ import { ApplicantsFilterDto } from './dto/applicants-filter.dto.js';
 import { ApplyDto } from './dto/apply.dto.js';
 import { MyApplicationsFilterDto } from './dto/my-applications-filter.dto.js';
 import { UpdateApplicationStatusDto } from './dto/update-application-status.dto.js';
+import { WithdrawApplicationDto } from './dto/withdraw-application.dto.js';
 
 const applicationFilesInterceptor = FileFieldsInterceptor(
   [
@@ -66,6 +68,7 @@ export class ApplicationsController {
   @Patch('applications/:id/status')
   @UseGuards(IsAuthGuard, RolesGuard)
   @Roles(AuthRole.COMPANY)
+  @Throttle(applicationStatusThrottle)
   updateStatus(
     @Param() { id }: IsValidMongoIdDto,
     @AccountId() accountId: string,
@@ -126,7 +129,11 @@ export class ApplicationsController {
   @UseGuards(IsAuthGuard, RolesGuard)
   @Roles(AuthRole.USER)
   @Throttle(strictThrottle)
-  withdraw(@Param() { id }: IsValidMongoIdDto, @AccountId() accountId: string) {
-    return this.applicationsService.withdraw(id, accountId);
+  withdraw(
+    @Param() { id }: IsValidMongoIdDto,
+    @AccountId() accountId: string,
+    @Body() withdrawDto: WithdrawApplicationDto,
+  ) {
+    return this.applicationsService.withdraw(id, accountId, withdrawDto);
   }
 }
