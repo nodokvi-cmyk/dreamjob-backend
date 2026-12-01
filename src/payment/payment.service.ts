@@ -1,14 +1,16 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import Stripe from 'stripe';
 import { Company } from '../companies/schema/company.schema.js';
 import { EmailSenderService } from '../email-sender/email-sender.service.js';
@@ -16,7 +18,12 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { NotificationType } from '../notifications/schema/notification.schema.js';
 import { AuthRole } from '../shared/types/auth-role.js';
 import { BillingPlan } from '../shared/types/billing-plan.js';
-import { claimPayment } from './claim-payment.js';
+import {
+  claimPayment,
+  PAYMENT_IN_PROGRESS,
+  takeOverStaleClaim,
+  waitForClaim,
+} from './claim-payment.js';
 import {
   AUTHENTICATION_WAIT_DAYS,
   BILLING_PORTAL_CONFIGURATION,
@@ -32,6 +39,7 @@ import {
 import { Payment, PaymentKind } from './schema/payment.schema.js';
 import { STRIPE_CLIENT } from './stripe-client.js';
 import { ensureStripeCustomer } from './stripe-customer.js';
+import { isTemporaryStripeError } from './stripe-errors.js';
 import { VacancyBillingService } from './vacancy-billing.service.js';
 
 function idOf(value: string | { id: string } | null | undefined) {
@@ -48,6 +56,16 @@ function intentIdsOf(payments: Stripe.InvoicePayment[]) {
   return payments
     .map((item) => idOf(item.payment.payment_intent))
     .filter((id): id is string => id !== undefined);
+}
+
+function paidPeriodEnd(invoice: Stripe.Invoice): number | undefined {
+  const ends = invoice.lines.data
+    .filter((line) => {
+      const details = line.parent?.subscription_item_details;
+      return details && !details.proration;
+    })
+    .map((line) => line.period.end);
+  return ends.length > 0 ? Math.max(...ends) : undefined;
 }
 
 function authenticationWaitEnd(
@@ -253,7 +271,13 @@ export class PaymentService {
       throw new NotFoundException('Checkout session not found');
     }
 
-    await this.fulfillSession(session);
+    const claimedElsewhere = await this.fulfillSession(session);
+    if (
+      claimedElsewhere &&
+      !(await waitForClaim(this.paymentModel, session.id))
+    ) {
+      throw new ConflictException(PAYMENT_IN_PROGRESS);
+    }
 
     const company = await this.companyModel.findById(companyId);
     if (!company) throw new NotFoundException('Company not found');
@@ -303,7 +327,7 @@ export class PaymentService {
 
     switch (event.type) {
       case 'checkout.session.completed':
-        await this.fulfillSession(event.data.object);
+        await this.fulfillFromWebhook(event.data.object);
         break;
       case 'invoice.paid':
         await this.renewPlan(event.data.object);
@@ -330,6 +354,16 @@ export class PaymentService {
     return { received: true };
   }
 
+  private async fulfillFromWebhook(session: Stripe.Checkout.Session) {
+    const claimedElsewhere = await this.fulfillSession(session);
+    if (!claimedElsewhere || session.metadata?.kind === PaymentKind.VACANCY) {
+      return;
+    }
+    if (!(await waitForClaim(this.paymentModel, session.id))) {
+      throw new ConflictException(PAYMENT_IN_PROGRESS);
+    }
+  }
+
   private async retrieveSession(sessionId: string) {
     try {
       return await this.stripe.checkout.sessions.retrieve(sessionId);
@@ -337,47 +371,91 @@ export class PaymentService {
       this.logger.warn(
         error instanceof Error ? error.message : 'Session lookup failed',
       );
-      throw new NotFoundException('Checkout session not found');
+      if (isTemporaryStripeError(error)) {
+        throw new ServiceUnavailableException(
+          'Payment provider unavailable, try again in a moment',
+        );
+      }
+      if (error instanceof Stripe.errors.StripeInvalidRequestError) {
+        throw new NotFoundException('Checkout session not found');
+      }
+      throw error;
     }
   }
 
-  private async fulfillSession(session: Stripe.Checkout.Session) {
-    if (session.metadata?.app !== STRIPE_APP_TAG) return;
-    if (session.payment_status !== 'paid') return;
+  private async fulfillSession(
+    session: Stripe.Checkout.Session,
+  ): Promise<boolean> {
+    if (session.metadata?.app !== STRIPE_APP_TAG) return false;
+    if (session.payment_status !== 'paid') return false;
 
     if (session.metadata.kind === PaymentKind.VACANCY) {
-      await this.vacancyBilling.fulfill(session);
-      return;
+      return (await this.vacancyBilling.fulfill(session)) === 'claimed';
     }
 
     const { companyId, plan } = session.metadata;
-    if (!companyId || !Types.ObjectId.isValid(companyId)) return;
-    if (plan !== BillingPlan.PLUS && plan !== BillingPlan.ELITE) return;
+    if (!companyId || !Types.ObjectId.isValid(companyId)) return false;
+    if (plan !== BillingPlan.PLUS && plan !== BillingPlan.ELITE) return false;
 
     const subscriptionId = idOf(session.subscription);
-    if (!subscriptionId) return;
+    if (!subscriptionId) return false;
 
     const claimed = await claimPayment(this.paymentModel, session.id, {
       company: new Types.ObjectId(companyId),
       kind: PaymentKind.SUBSCRIPTION,
       plan,
       amount: session.amount_total ?? undefined,
+      inProgress: true,
     });
-    if (!claimed) return;
+    if (!claimed) {
+      const claim = await takeOverStaleClaim(this.paymentModel, session.id);
+      if (claim === 'busy') return true;
+      if (claim === 'finished') return false;
+    }
 
     try {
-      const subscription =
-        await this.stripe.subscriptions.retrieve(subscriptionId);
-      if (ENDED_SUBSCRIPTION_STATUSES.includes(subscription.status)) {
-        await this.refundDuplicateSubscription(
-          subscriptionId,
-          idOf(session.invoice),
-        );
-        return;
-      }
-      const periodEnd = subscription.items.data[0]?.current_period_end;
+      const linked = await this.linkSubscription(
+        session,
+        companyId,
+        plan,
+        subscriptionId,
+      );
+      if (!linked) await this.finishClaim(session.id);
+    } catch (error: unknown) {
+      const finished = await this.paymentModel.exists({
+        stripeSessionId: session.id,
+        inProgress: { $exists: false },
+      });
+      if (finished) return false;
+      await this.paymentModel.deleteOne({
+        stripeSessionId: session.id,
+        inProgress: true,
+      });
+      throw error;
+    }
+    return false;
+  }
 
-      const linked = await this.companyModel.updateOne(
+  private async linkSubscription(
+    session: Stripe.Checkout.Session,
+    companyId: string,
+    plan: PaidPlan,
+    subscriptionId: string,
+  ): Promise<boolean> {
+    const subscription =
+      await this.stripe.subscriptions.retrieve(subscriptionId);
+    if (ENDED_SUBSCRIPTION_STATUSES.includes(subscription.status)) {
+      await this.refundDuplicateSubscription(
+        subscriptionId,
+        idOf(session.invoice),
+      );
+      return false;
+    }
+    const periodEnd = subscription.items.data[0]?.current_period_end;
+
+    let linked = false;
+    await this.paymentModel.db.transaction(async (transaction) => {
+      const result = await this.companyModel.updateOne(
         {
           _id: companyId,
           $or: [
@@ -400,20 +478,28 @@ export class PaymentService {
               : {}),
           },
         },
+        { session: transaction },
       );
-      if (
-        linked.matchedCount === 0 &&
-        (await this.companyModel.exists({ _id: companyId }))
-      ) {
-        await this.refundDuplicateSubscription(
-          subscriptionId,
-          idOf(session.invoice),
-        );
-      }
-    } catch (error: unknown) {
-      await this.paymentModel.deleteOne({ stripeSessionId: session.id });
-      throw error;
+      linked = result.matchedCount > 0;
+      if (linked) await this.finishClaim(session.id, transaction);
+    });
+    if (linked) return true;
+
+    if (await this.companyModel.exists({ _id: companyId })) {
+      await this.refundDuplicateSubscription(
+        subscriptionId,
+        idOf(session.invoice),
+      );
     }
+    return false;
+  }
+
+  private finishClaim(sessionId: string, transaction?: ClientSession) {
+    return this.paymentModel.updateOne(
+      { stripeSessionId: sessionId },
+      { $unset: { inProgress: 1 } },
+      { session: transaction },
+    );
   }
 
   private async refundDuplicateSubscription(
@@ -471,9 +557,7 @@ export class PaymentService {
     });
     if (!company || !isPaidPlan(company.plan)) return;
 
-    const subscription =
-      await this.stripe.subscriptions.retrieve(subscriptionId);
-    const periodEnd = subscription.items.data[0]?.current_period_end;
+    const periodEnd = paidPeriodEnd(invoice);
     if (periodEnd === undefined) return;
 
     const renewsAt = new Date(periodEnd * 1000);
@@ -493,6 +577,8 @@ export class PaymentService {
       },
     );
 
+    const subscription =
+      await this.stripe.subscriptions.retrieve(subscriptionId);
     if (
       subscription.metadata[PLAN_END_REASON_KEY] === PLAN_END_AUTHENTICATION
     ) {
@@ -667,16 +753,29 @@ export class PaymentService {
     const previous = await this.resetToFreePlan(subscription.id);
     if (previous && isPaidPlan(previous.plan)) {
       await this.notifyPlanEnded(previous._id.toString(), previous.plan);
-    }
-    if (
-      subscription.metadata[PLAN_END_REASON_KEY] !== PLAN_END_AUTHENTICATION
-    ) {
-      return;
+      if (
+        subscription.metadata[PLAN_END_REASON_KEY] === PLAN_END_AUTHENTICATION
+      ) {
+        await this.sendPlanEndedQuietly(previous.email, previous.plan);
+      }
     }
 
-    await this.voidInvoiceQuietly(idOf(subscription.latest_invoice));
-    if (previous && isPaidPlan(previous.plan)) {
-      await this.sendPlanEndedQuietly(previous.email, previous.plan);
+    await this.voidUnpaidInvoice(idOf(subscription.latest_invoice));
+  }
+
+  private async voidUnpaidInvoice(invoiceId: string | undefined) {
+    if (!invoiceId) return;
+
+    try {
+      const invoice = await this.stripe.invoices.retrieve(invoiceId);
+      if (invoice.status === 'open') {
+        await this.stripe.invoices.voidInvoice(invoiceId);
+      }
+    } catch (error: unknown) {
+      this.logger.warn(
+        error instanceof Error ? error.message : 'Could not void invoice',
+      );
+      if (isTemporaryStripeError(error)) throw error;
     }
   }
 
