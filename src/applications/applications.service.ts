@@ -57,13 +57,16 @@ import type {
 import { ApplyDto } from './dto/apply.dto.js';
 import type { MyApplicationsFilterDto } from './dto/my-applications-filter.dto.js';
 import type { UpdateApplicationStatusDto } from './dto/update-application-status.dto.js';
+import type { WithdrawApplicationDto } from './dto/withdraw-application.dto.js';
 import {
   Application,
   ApplicationRecord,
   ApplicationStatus,
   ENDED_APPLICATION_STATUSES,
   MAX_APPLICATION_SUBMISSIONS,
+  MAX_STATUS_EMAILS,
   PreviousOutcome,
+  STATUS_EMAILS_WINDOW_MS,
   WITHDRAWABLE_APPLICATION_STATUSES,
 } from './schema/application.schema.js';
 
@@ -335,7 +338,11 @@ export class ApplicationsService {
     throw new NotFoundException('User not found');
   }
 
-  async withdraw(id: string, userId: string) {
+  async withdraw(
+    id: string,
+    userId: string,
+    { status: shownStatus }: WithdrawApplicationDto,
+  ) {
     const application = await this.applicationModel
       .findById(id)
       .lean<ApplicationRecord>();
@@ -350,6 +357,9 @@ export class ApplicationsService {
       throw new BadRequestException(
         'A rejected application cannot be withdrawn',
       );
+    }
+    if (shownStatus && shownStatus !== application.status) {
+      throw new ConflictException('Application changed, try again');
     }
 
     const wasAccepted = application.status === ApplicationStatus.ACCEPTED;
@@ -597,12 +607,17 @@ export class ApplicationsService {
   async updateStatus(
     id: string,
     companyId: string,
-    { status }: UpdateApplicationStatusDto,
+    { status, appliedAt: shownAppliedAt }: UpdateApplicationStatusDto,
   ) {
     const application = await this.applicationModel
       .findById(id)
-      .select('vacancy user status')
-      .lean<Pick<ApplicationRecord, 'vacancy' | 'user' | 'status'>>();
+      .select('vacancy user status appliedAt statusEmailedAt')
+      .lean<
+        Pick<
+          ApplicationRecord,
+          'vacancy' | 'user' | 'status' | 'appliedAt' | 'statusEmailedAt'
+        >
+      >();
     if (!application) throw new NotFoundException('Application not found');
 
     const { userVacancyTitle, companyName } = await this.assertManagedBy(
@@ -618,24 +633,42 @@ export class ApplicationsService {
     if (!application.user) {
       throw new BadRequestException('This applicant deleted their account');
     }
+    if (
+      shownAppliedAt &&
+      shownAppliedAt.getTime() !== application.appliedAt.getTime()
+    ) {
+      throw new ConflictException('Application changed, try again');
+    }
 
+    const shouldNotify =
+      application.status !== status && NOTIFIED_STATUS_CHANGES.includes(status);
+    const now = new Date();
+    const sendsEmail =
+      shouldNotify && this.canEmailStatus(application.statusEmailedAt, now);
     const updated = await this.applicationModel
       .findOneAndUpdate(
         {
           _id: id,
           user: { $exists: true },
           status: application.status,
+          appliedAt: application.appliedAt,
         },
-        { $set: { status } },
+        {
+          $set: { status },
+          ...(sendsEmail
+            ? {
+                $push: {
+                  statusEmailedAt: { $each: [now], $slice: -MAX_STATUS_EMAILS },
+                },
+              }
+            : {}),
+        },
         { new: true },
       )
       .lean<ApplicationRecord>();
     if (!updated) throw new ConflictException('Application changed, try again');
 
-    if (
-      application.status !== status &&
-      NOTIFIED_STATUS_CHANGES.includes(status)
-    ) {
+    if (shouldNotify) {
       await this.notifications.notify(
         application.user.toString(),
         AuthRole.USER,
@@ -646,6 +679,7 @@ export class ApplicationsService {
             vacancyId: application.vacancy.toString(),
             applicationId: id,
           },
+          skipEmail: !sendsEmail,
         },
       );
     }
@@ -921,6 +955,13 @@ export class ApplicationsService {
         ? this.canReapply(application, vacancy, companyApproved)
         : false,
     };
+  }
+
+  private canEmailStatus(sentAt: Date[] | undefined, now: Date): boolean {
+    const windowStart = now.getTime() - STATUS_EMAILS_WINDOW_MS;
+    const recent = (sentAt ?? []).filter((at) => at.getTime() > windowStart);
+
+    return recent.length < MAX_STATUS_EMAILS;
   }
 
   private canReapply(
