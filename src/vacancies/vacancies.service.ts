@@ -601,6 +601,7 @@ export class VacanciesService {
       );
     }
     await this.billing.expireCheckoutQuietly(closed.checkoutSessionId);
+    await this.invitations.cancelForClosedVacancy(closed._id);
 
     return this.toResponse(closed, true);
   }

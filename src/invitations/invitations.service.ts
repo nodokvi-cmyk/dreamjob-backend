@@ -634,13 +634,27 @@ export class InvitationsService {
     });
   }
 
-  private async releaseMatching(
-    byVacancy: Record<string, unknown>,
-  ): Promise<void> {
+  async cancelForClosedVacancy(vacancyId: Types.ObjectId): Promise<void> {
+    try {
+      await this.cancelOpen({ vacancy: vacancyId });
+    } catch (error: unknown) {
+      this.logger.error(
+        `Failed to cancel the open invitations of a closed vacancy (${error instanceof Error ? error.name : 'unknown error'})`,
+      );
+    }
+  }
+
+  private async cancelOpen(byVacancy: Record<string, unknown>): Promise<void> {
     await this.invitationModel.updateMany(
       { ...byVacancy, status: InvitationStatus.INVITED },
       { $set: { status: InvitationStatus.CANCELLED } },
     );
+  }
+
+  private async releaseMatching(
+    byVacancy: Record<string, unknown>,
+  ): Promise<void> {
+    await this.cancelOpen(byVacancy);
     await this.invitationModel.updateMany(
       {
         ...byVacancy,
