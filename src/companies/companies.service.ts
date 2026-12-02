@@ -630,8 +630,15 @@ export class CompaniesService implements EmailChangeStore {
     throw new BadRequestException('A plan is already chosen');
   }
 
-  async approve(id: string): Promise<CompanyDocument> {
+  async approve(id: string, reviewedVersion?: Date): Promise<CompanyDocument> {
     const existing = await this.findOne(id);
+    if (existing.approved) return existing;
+    if (
+      reviewedVersion &&
+      reviewedVersion.getTime() !== existing.updatedAt.getTime()
+    ) {
+      throw new ConflictException('Company changed, try again');
+    }
     if (!existing.isVerified) {
       throw new BadRequestException('Company email is not verified');
     }
@@ -642,11 +649,21 @@ export class CompaniesService implements EmailChangeStore {
     }
 
     const company = await this.companyModel.findOneAndUpdate(
-      { _id: id, approved: { $ne: true } },
+      {
+        _id: id,
+        approved: { $ne: true },
+        ...(reviewedVersion ? { updatedAt: existing.updatedAt } : {}),
+      },
       { approved: true },
       { new: true },
     );
-    if (!company) return this.findOne(id);
+    if (!company) {
+      const current = await this.findOne(id);
+      if (!current.approved) {
+        throw new ConflictException('Company changed, try again');
+      }
+      return current;
+    }
 
     await this.notifications.notify(id, AuthRole.COMPANY, {
       type: NotificationType.COMPANY_APPROVED,

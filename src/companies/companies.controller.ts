@@ -27,6 +27,7 @@ import { Roles } from '../shared/decorators/roles.decorator.js';
 import { ChangePasswordDto } from '../shared/dto/change-password.dto.js';
 import { IsValidMongoIdDto } from '../shared/dto/is-valid-mongo-id.dto.js';
 import { PaginationDto } from '../shared/dto/pagination.dto.js';
+import { ReviewedVersionDto } from '../shared/dto/reviewed-version.dto.js';
 import { withPublicCache } from '../shared/http/public-cache.js';
 import { publicReadThrottle } from '../shared/throttle/public-read-throttle.js';
 import { strictThrottle } from '../shared/throttle/strict-throttle.js';
@@ -95,9 +96,12 @@ export class CompaniesController {
   @Patch(':id/approve')
   @UseGuards(IsAuthGuard, RolesGuard)
   @Roles(AuthRole.ADMIN)
-  async approve(@Param() { id }: IsValidMongoIdDto) {
+  async approve(
+    @Param() { id }: IsValidMongoIdDto,
+    @Body() { updatedAt }: ReviewedVersionDto,
+  ) {
     return this.companiesService.toResponse(
-      await this.companiesService.approve(id),
+      await this.companiesService.approve(id, updatedAt),
     );
   }
 

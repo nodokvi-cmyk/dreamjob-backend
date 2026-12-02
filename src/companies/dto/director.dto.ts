@@ -14,7 +14,7 @@ export class DirectorDto {
   fullName!: string;
 
   @IsOptional()
-  @Transform(trim)
+  @Transform((params) => (params.value === null ? '' : trim(params)))
   @IsString()
   @Matches(PHONE_PATTERN, { message: PHONE_MESSAGE })
   phone?: string;

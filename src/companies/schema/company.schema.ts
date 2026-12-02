@@ -137,6 +137,7 @@ export class Company {
   invitesUsed!: number;
 
   declare readonly isProfileComplete: boolean;
+  declare readonly updatedAt: Date;
 }
 
 export type CompanyDocument = HydratedDocument<Company>;
@@ -154,8 +155,6 @@ companySchema.virtual('isProfileComplete').get(function (
   this: CompanyDocument,
 ): boolean {
   return (
-    this.companyName !== '' &&
-    this.description !== '' &&
-    this.plan !== undefined
+    this.companyName !== '' && this.description !== '' && Boolean(this.plan)
   );
 });

@@ -193,9 +193,13 @@ export class NotificationsService {
     const update = { $set: { notificationsSeenAt: new Date() } };
 
     if (owner.recipientRole === AuthRole.USER) {
-      await this.userModel.updateOne({ _id: owner.recipient }, update);
+      await this.userModel.updateOne({ _id: owner.recipient }, update, {
+        timestamps: false,
+      });
     } else {
-      await this.companyModel.updateOne({ _id: owner.recipient }, update);
+      await this.companyModel.updateOne({ _id: owner.recipient }, update, {
+        timestamps: false,
+      });
     }
 
     return { unseenCount: 0 };
