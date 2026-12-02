@@ -1,7 +1,7 @@
 import { Section, Text } from '@react-email/components';
 import { render } from '@react-email/render';
 import { createElement } from 'react';
-import { BRAND_COLORS, BRAND_FONTS, BRAND_RADIUS } from '../brand.js';
+import { BRAND, BRAND_COLORS, BRAND_FONTS, BRAND_RADIUS } from '../brand.js';
 import type { EmailLinks } from '../brand.js';
 import { EmailFinePrint, EmailLayout, EmailParagraph } from './email-layout.js';
 
@@ -52,11 +52,11 @@ export function OtpEmail({
   variant = OtpEmailVariant.VERIFICATION,
   links,
 }: OtpEmailProps & { links: EmailLinks }) {
-  const { subject, heading, intro } = copyByVariant[variant];
+  const { heading, intro } = copyByVariant[variant];
 
   return createElement(
     EmailLayout,
-    { preview: `${subject} is ${code}`, heading, links },
+    { preview: `Your ${BRAND.name} code is ${code}`, heading, links },
     createElement(
       EmailParagraph,
       null,
