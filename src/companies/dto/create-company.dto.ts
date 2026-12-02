@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
   IsUrl,
@@ -57,6 +58,7 @@ export class CreateCompanyDto extends PickType(CreateUserDto, [
   operatingCities?: string[];
 
   @IsOptional()
+  @IsObject()
   @ValidateNested()
   @Type(() => DirectorDto)
   director?: DirectorDto | null;
