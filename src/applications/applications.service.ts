@@ -399,7 +399,9 @@ export class ApplicationsService {
       const userIds = await this.applicationModel.distinct('user', {
         vacancy: { $in: vacancyIds },
         user: { $exists: true },
-        status: { $ne: ApplicationStatus.WITHDRAWN },
+        status: {
+          $nin: [ApplicationStatus.WITHDRAWN, ApplicationStatus.REJECTED],
+        },
       });
 
       await this.notifications.notifyMany(
