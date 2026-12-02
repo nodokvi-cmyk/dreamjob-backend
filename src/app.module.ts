@@ -31,6 +31,8 @@ import { VacanciesModule } from './vacancies/vacancies.module.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         uri: config.getOrThrow<string>('MONGODB_URI'),
+        maxPoolSize: 10,
+        maxIdleTimeMS: 60_000,
       }),
     }),
     JwtModule.registerAsync({
