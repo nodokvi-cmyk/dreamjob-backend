@@ -1,13 +1,14 @@
-import { IsEnum, IsIn, IsMongoId, IsOptional } from 'class-validator';
+import { IsEnum, IsIn, IsOptional } from 'class-validator';
 import { PaginationDto } from '../../shared/dto/pagination.dto.js';
 import {
   InvitationStatus,
   USER_VISIBLE_INVITATION_STATUSES,
 } from '../schema/invitation.schema.js';
+import { IsObjectId } from '../../shared/validation/object-id.js';
 
 class InvitationListFilterDto extends PaginationDto {
   @IsOptional()
-  @IsMongoId()
+  @IsObjectId()
   vacancyId?: string;
 }
 
@@ -23,6 +24,6 @@ export class MyInvitationsFilterDto extends InvitationListFilterDto {
   status?: (typeof USER_VISIBLE_INVITATION_STATUSES)[number];
 
   @IsOptional()
-  @IsMongoId()
+  @IsObjectId()
   focus?: string;
 }
