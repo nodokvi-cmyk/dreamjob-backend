@@ -142,6 +142,7 @@ export class RatingsService {
             ratingCount: row.count,
           },
         },
+        { timestamps: false },
       );
     }
 
@@ -165,6 +166,7 @@ export class RatingsService {
       await this.companyModel.updateMany(
         { _id: { $in: emptied.map(({ _id }) => _id) } },
         { $set: { ratingAverage: 0, ratingCount: 0 } },
+        { timestamps: false },
       );
     }
 
@@ -205,6 +207,7 @@ export class RatingsService {
     const { matchedCount } = await this.companyModel.updateOne(
       { _id: companyId },
       { $set: { ratingAverage, ratingCount } },
+      { timestamps: false },
     );
     if (matchedCount === 0) return null;
 
