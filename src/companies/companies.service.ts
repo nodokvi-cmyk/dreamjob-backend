@@ -111,7 +111,7 @@ export class CompaniesService implements EmailChangeStore {
     const updated = await this.companyModel.findByIdAndUpdate(
       id,
       { $set: { logoKey: key } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updated) {
       await this.s3.deleteQuietly(key);
@@ -130,7 +130,7 @@ export class CompaniesService implements EmailChangeStore {
     const updated = await this.companyModel.findByIdAndUpdate(
       id,
       { $set: { logoKey: '' } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updated) throw new NotFoundException('Company not found');
 
@@ -587,7 +587,7 @@ export class CompaniesService implements EmailChangeStore {
     if (director === null) update.$unset = { director: 1 };
 
     const company = await this.companyModel.findByIdAndUpdate(id, update, {
-      new: true,
+      returnDocument: 'after',
     });
     if (!company) throw new NotFoundException('Company not found');
 
@@ -622,7 +622,7 @@ export class CompaniesService implements EmailChangeStore {
     const company = await this.companyModel.findOneAndUpdate(
       { _id: id, plan: { $exists: false } },
       { $set: { plan: BillingPlan.PAY_AS_YOU_PUBLISH } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (company) return company;
 
@@ -655,7 +655,7 @@ export class CompaniesService implements EmailChangeStore {
         ...(reviewedVersion ? { updatedAt: existing.updatedAt } : {}),
       },
       { approved: true },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!company) {
       const current = await this.findOne(id);
@@ -677,7 +677,7 @@ export class CompaniesService implements EmailChangeStore {
     const company = await this.companyModel.findOneAndUpdate(
       { _id: id, approved: true },
       { approved: false },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!company) return this.findOne(id);
 

@@ -215,7 +215,7 @@ export class NotificationsService {
           ...this.liveFilter(now),
         },
         { $set: { read: true } },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .lean<NotificationRecord>();
     if (!updated) throw new NotFoundException('Notification not found');
@@ -253,7 +253,7 @@ export class NotificationsService {
               },
               $unset: { expiresAt: 1 },
             },
-            { new: true },
+            { returnDocument: 'after' },
           )
           .lean<NotificationRecord>()
       : await this.notificationModel
@@ -268,7 +268,7 @@ export class NotificationsService {
               },
               $unset: { lockedAt: 1, remainingMs: 1 },
             },
-            { new: true },
+            { returnDocument: 'after' },
           )
           .lean<NotificationRecord>();
     if (!updated) {

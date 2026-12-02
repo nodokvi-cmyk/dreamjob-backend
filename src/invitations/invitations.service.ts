@@ -246,7 +246,7 @@ export class InvitationsService {
           status: InvitationStatus.INVITED,
         },
         { $set: { status: InvitationStatus.CANCELLED } },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .lean<InvitationRecord>();
     if (!cancelled) {
@@ -477,7 +477,7 @@ export class InvitationsService {
             respondedAt: new Date(),
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .lean<InvitationRecord>();
 
@@ -516,7 +516,7 @@ export class InvitationsService {
             respondedAt: new Date(),
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .lean<InvitationRecord>();
     if (!updated) throw new ConflictException('Invitation changed, try again');

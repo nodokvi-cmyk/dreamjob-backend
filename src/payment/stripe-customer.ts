@@ -39,7 +39,7 @@ export async function ensureStripeCustomer(
     .findOneAndUpdate(
       { _id: company._id, stripeCustomerId: { $exists: false } },
       { $set: { stripeCustomerId: customer.id } },
-      { new: true },
+      { returnDocument: 'after' },
     )
     .select('+stripeCustomerId');
   if (saved?.stripeCustomerId) return saved.stripeCustomerId;

@@ -373,7 +373,7 @@ export class ApplicationsService {
           },
           $unset: { message: 1, cvKey: 1, coverLetterKey: 1 },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .lean<ApplicationRecord>();
     if (!updated) throw new ConflictException('Application changed, try again');
@@ -665,7 +665,7 @@ export class ApplicationsService {
               }
             : {}),
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .lean<ApplicationRecord>();
     if (!updated) throw new ConflictException('Application changed, try again');
@@ -1097,7 +1097,7 @@ export class ApplicationsService {
           },
           ...(Object.keys(missing).length > 0 ? { $unset: missing } : {}),
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .lean<ApplicationRecord>();
     if (!updated) {

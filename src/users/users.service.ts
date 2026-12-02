@@ -69,7 +69,7 @@ export class UsersService implements EmailChangeStore {
     const updated = await this.userModel.findByIdAndUpdate(
       id,
       { $set: { avatarKey: key } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updated) {
       await this.s3.deleteQuietly(key);
@@ -88,7 +88,7 @@ export class UsersService implements EmailChangeStore {
     const updated = await this.userModel.findByIdAndUpdate(
       id,
       { $set: { avatarKey: '' } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updated) throw new NotFoundException('User not found');
 
@@ -106,7 +106,7 @@ export class UsersService implements EmailChangeStore {
     const updated = await this.userModel.findByIdAndUpdate(
       id,
       { $set: { cvKey: key } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updated) {
       await this.s3.deleteQuietly(key);
@@ -125,7 +125,7 @@ export class UsersService implements EmailChangeStore {
     const updated = await this.userModel.findByIdAndUpdate(
       id,
       { $set: { cvKey: '', isCvPublic: false } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updated) throw new NotFoundException('User not found');
 
@@ -138,7 +138,7 @@ export class UsersService implements EmailChangeStore {
     const updated = await this.userModel.findByIdAndUpdate(
       id,
       { $set: { isCvPublic } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updated) throw new NotFoundException('User not found');
 
@@ -149,7 +149,7 @@ export class UsersService implements EmailChangeStore {
     const updated = await this.userModel.findByIdAndUpdate(
       id,
       { $set: { isProfilePublic } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updated) throw new NotFoundException('User not found');
 
@@ -177,7 +177,7 @@ export class UsersService implements EmailChangeStore {
     const updated = await this.userModel.findByIdAndUpdate(
       id,
       { $set: changes },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updated) throw new NotFoundException('User not found');
 
@@ -457,7 +457,7 @@ export class UsersService implements EmailChangeStore {
     if (typeof phone === 'string') changes.phone = phone;
 
     const user = await this.userModel.findByIdAndUpdate(id, changes, {
-      new: true,
+      returnDocument: 'after',
     });
     if (!user) throw new NotFoundException('User not found');
 

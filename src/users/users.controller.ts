@@ -27,6 +27,7 @@ import { Roles } from '../shared/decorators/roles.decorator.js';
 import { ChangePasswordDto } from '../shared/dto/change-password.dto.js';
 import { IsValidMongoIdDto } from '../shared/dto/is-valid-mongo-id.dto.js';
 import { PaginationDto } from '../shared/dto/pagination.dto.js';
+import { publicReadThrottle } from '../shared/throttle/public-read-throttle.js';
 import { strictThrottle } from '../shared/throttle/strict-throttle.js';
 import { Throttle } from '../shared/throttle/throttle.decorator.js';
 import { uploadThrottle } from '../shared/throttle/upload-throttle.js';
@@ -69,6 +70,7 @@ export class UsersController {
 
   @Get(':id/profile')
   @UseGuards(OptionalAuthGuard)
+  @Throttle(publicReadThrottle)
   getPublicProfile(
     @Param() { id }: IsValidMongoIdDto,
     @OptionalViewer() viewer: Viewer | null,
