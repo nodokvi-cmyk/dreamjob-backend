@@ -1,15 +1,9 @@
 import { Transform } from 'class-transformer';
-import {
-  IsEnum,
-  IsIn,
-  IsMongoId,
-  IsOptional,
-  IsString,
-  MaxLength,
-} from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PaginationDto } from '../../shared/dto/pagination.dto.js';
 import { trim } from '../../shared/transforms/string.transforms.js';
 import { ApplicationStatus } from '../schema/application.schema.js';
+import { IsObjectId } from '../../shared/validation/object-id.js';
 
 export const APPLICANT_SORTS = [
   'date',
@@ -38,6 +32,6 @@ export class ApplicantsFilterDto extends PaginationDto {
   sort?: ApplicantSort;
 
   @IsOptional()
-  @IsMongoId()
+  @IsObjectId()
   focus?: string;
 }
