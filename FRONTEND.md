@@ -184,7 +184,7 @@ Per list:
 | `PATCH /vacancies/:id` | company owner, any create field |
 | `POST /vacancies/:id/submit` | company owner, no body, sends the vacancy for review (may need payment) |
 | `POST /vacancies/:id/extend { deadline }` | company owner, moves the deadline later (may need payment) |
-| `PATCH /vacancies/:id/close` | company owner, only an active `published` vacancy (else 400); an open extension checkout is cancelled, so it can no longer be paid |
+| `PATCH /vacancies/:id/close` | company owner, only an active `published` vacancy (else 400); an open extension checkout is cancelled, so it can no longer be paid; unanswered (`invited`) invitations to it turn `cancelled` |
 | `PATCH /vacancies/:id/approve { updatedAt? }`, `/reject { reason?, updatedAt? }` | admin, always send `updatedAt` exactly as on the card or page the admin is looking at (2026-11-30): 409 `Vacancy changed, try again` when the company changed the vacancy since then, so reload it and let the admin read the new version before deciding; without `updatedAt` there is no such check; only `pending` vacancies with a future deadline (else 400); approve also answers 400 `Company is not approved` when the company was revoked (reject still works and refunds) |
 | `DELETE /vacancies/:id` | owner or admin (admin cannot delete a `notSubmitted` one: 404); 409 `Vacancy changed, try again` when it changed at the same moment (a submit from another tab): reload and press again |
 
@@ -556,7 +556,7 @@ An approved company invites a user's publication to one of its own vacancies. Th
 | Route | Who | Body / query | Returns |
 |---|---|---|---|
 | `POST /publications/:id/invitations` | approved company | `{ vacancyId, message? }` | the invitation |
-| `DELETE /invitations/:id` | approved company (sender) | none | the deleted invitation |
+| `DELETE /invitations/:id` | approved company (sender) | none | the invitation, now `cancelled` (the row is kept) |
 | `GET /invitations/sent` | company | `page`, `take`, `status`, `vacancyId` | `{ items, total, page, take }` |
 | `GET /invitations/quota` | company | none | `{ used, limit, resetsAt }` |
 | `GET /invitations/mine` | user | `page`, `take`, `status`, `vacancyId`, `focus` | `{ items, total, page, take }` |
@@ -599,11 +599,11 @@ An approved company invites a user's publication to one of its own vacancies. Th
 - An active application already exists: nothing new is sent; the invitation is just marked accepted.
 - An ended application with a reapply left: reapplies with the publication's files; old files are always replaced or removed (there is no "keep previous" option here).
 - Response `{ invitation, application }` (application shape as in "Applications"). `invitation` is `null` in the rare case the company cancelled it, or the user declined it, at the same moment; the application still stands.
-- Errors: 409 `Your publication is under review. You can accept this invitation once it is published again`, 409 `Your publication is closed`, 409 `Your publication has expired. Extend it to accept this invitation`, 400 `This vacancy is closed`, 400 `This vacancy has expired`, 400 `This company is not accepting applications right now`, 409 `You cannot apply to this vacancy again`, 400 `This invitation was already answered`, 403 `No permission`, 404 `Invitation not found`. On any of these the invitation stays `invited`. Rate limit: 5 a minute.
+- Errors: 409 `Your publication is under review. You can accept this invitation once it is published again` (publication `pending`), 409 `Your publication was rejected. Edit it and send it for review again to accept this invitation`, 409 `Your publication is closed`, 409 `Your publication has expired. Extend it to accept this invitation`, 400 `This vacancy is closed`, 400 `This vacancy has expired`, 400 `This company is not accepting applications right now`, 409 `You cannot apply to this vacancy again`, 400 `This invitation was already answered`, 403 `No permission`, 404 `Invitation not found`. On any of these the invitation stays `invited`. Rate limit: 5 a minute.
 
-**Decline.** No confirm needed beyond a simple "Decline this invitation?". Final. It only stops this company inviting this publication again; the user can still apply to the vacancy normally. Errors: 400 `This invitation was already answered`, 409 `Invitation changed, try again`.
+**Decline.** No confirm needed beyond a simple "Decline this invitation?". Final for this vacancy: the company can never invite this publication to the same vacancy again, but it may invite it once more to a different vacancy if it has a send left (a publication is invited at most 2 times by one company, so a second decline is final). The user can still apply to the vacancy normally. Errors: 400 `This invitation was already answered`, 409 `Invitation changed, try again`.
 
-**Deletion.** Deleting a publication or the user account deletes its invitations; deleting a vacancy or a company deletes the invitations that point to it. Applications created by an accepted invitation stay like any other application.
+**Deletion.** Deleting a publication, the user account or the company deletes its invitations. Deleting a vacancy keeps its invitations: open (`invited`) ones turn `cancelled`, while `declined`, `cancelled` and `accepted` ones stay, so the decline and the send count still apply; lists then show `vacancy: null`, and an accepted one gets `applicationId: null` (its application was deleted with the vacancy). Closing a vacancy also turns its open (`invited`) invitations `cancelled` (they could never be accepted), and leaves `accepted` and `declined` ones as they are (the applications stay). Neither frees the send that was used. Applications created by an accepted invitation stay like any other application.
 
 Use skeleton loaders on both lists.
 
