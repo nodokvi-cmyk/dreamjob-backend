@@ -3,7 +3,6 @@ import {
   IsEnum,
   IsIn,
   IsInt,
-  IsMongoId,
   IsOptional,
   IsString,
   MaxLength,
@@ -27,6 +26,7 @@ import type {
   AdminVacancyViewStatus,
   VacancyViewStatus,
 } from '../schema/vacancy.schema.js';
+import { IsObjectId } from '../../shared/validation/object-id.js';
 
 export const VACANCY_SORTS = [
   'date',
@@ -93,7 +93,7 @@ export type VacancyPeriod = (typeof VACANCY_PERIODS)[number];
 export class PublicVacanciesFilterDto extends VacancyFilterDto {
   @IsOptional()
   @Transform(emptyToUndefined)
-  @IsMongoId()
+  @IsObjectId()
   companyId?: string;
 
   @IsOptional()
@@ -114,6 +114,6 @@ export class AdminVacanciesFilterDto extends VacancyFilterDto {
   status?: AdminVacancyViewStatus;
 
   @IsOptional()
-  @IsMongoId()
+  @IsObjectId()
   companyId?: string;
 }
