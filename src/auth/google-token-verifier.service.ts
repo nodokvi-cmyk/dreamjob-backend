@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OAuth2Client } from 'google-auth-library';
+import { containsBrandName } from '../shared/validation/no-brand-name.js';
 
 export interface GoogleIdentity {
   googleId: string;
@@ -17,9 +18,12 @@ export interface GoogleIdentity {
 const NAME_MAX_LENGTH = 64;
 const EMAIL_MAX_LENGTH = 128;
 const WARN_INTERVAL_MS = 60_000;
+const FALLBACK_FIRST_NAME = 'User';
 
 function firstFilled(...values: (string | undefined)[]): string | undefined {
-  return values.map((value) => value?.trim()).find((value) => value);
+  return values
+    .map((value) => value?.trim())
+    .find((value) => value && !containsBrandName(value));
 }
 
 @Injectable()
@@ -61,13 +65,17 @@ export class GoogleTokenVerifier {
 
     const email = payload.email.toLowerCase();
     const firstName =
-      firstFilled(payload.given_name, payload.name) ?? email.split('@')[0];
+      firstFilled(payload.given_name, payload.name, email.split('@')[0]) ??
+      FALLBACK_FIRST_NAME;
 
     return {
       googleId: payload.sub,
       email,
       firstName: firstName.slice(0, NAME_MAX_LENGTH),
-      lastName: (payload.family_name ?? '').trim().slice(0, NAME_MAX_LENGTH),
+      lastName: (firstFilled(payload.family_name) ?? '').slice(
+        0,
+        NAME_MAX_LENGTH,
+      ),
     };
   }
 

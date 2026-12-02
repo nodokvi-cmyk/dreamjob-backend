@@ -14,6 +14,7 @@ import {
 import { trim, trimEach } from '../../shared/transforms/string.transforms.js';
 import { MaxTextLength } from '../../shared/validation/max-text-length.js';
 import { CreateUserDto } from '../../users/dto/create-user.dto.js';
+import { NoBrandName } from '../../shared/validation/no-brand-name.js';
 import { DirectorDto } from './director.dto.js';
 
 export class CreateCompanyDto extends PickType(CreateUserDto, [
@@ -24,6 +25,7 @@ export class CreateCompanyDto extends PickType(CreateUserDto, [
   @IsString()
   @IsNotEmpty()
   @MaxTextLength(128)
+  @NoBrandName()
   companyName!: string;
 
   @IsOptional()
