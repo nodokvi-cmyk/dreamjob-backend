@@ -3,7 +3,6 @@ import {
   IsEnum,
   IsIn,
   IsInt,
-  IsMongoId,
   IsOptional,
   IsString,
   MaxLength,
@@ -24,6 +23,7 @@ import {
   PUBLICATION_VIEW_STATUSES,
   type PublicationViewStatus,
 } from '../schema/publication.schema.js';
+import { IsObjectId } from '../../shared/validation/object-id.js';
 
 export const PUBLICATION_LIST_SORTS = ['date', '-date'] as const;
 
@@ -51,7 +51,7 @@ export class PublicationStatusFilterDto extends PaginationDto {
 
 export class AdminPublicationsFilterDto extends PublicationStatusFilterDto {
   @IsOptional()
-  @IsMongoId()
+  @IsObjectId()
   userId?: string;
 }
 
