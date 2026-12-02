@@ -14,6 +14,8 @@ import { ConfigService } from '@nestjs/config';
 import { cloudFrontBaseUrl } from './cloudfront-url.js';
 import { StoragePrefix } from './storage-prefix.js';
 
+const PUBLIC_FILE_CACHE = 'public, max-age=31536000, s-maxage=86400, immutable';
+
 const PRESIGNED_URL_TTL_SECONDS = 300;
 const DELETE_BATCH_SIZE = 1000;
 
@@ -60,6 +62,9 @@ export class AwsS3Service {
         Key: key,
         Body: body,
         ContentType: contentType,
+        CacheControl: key.startsWith(`${StoragePrefix.CVS}/`)
+          ? undefined
+          : PUBLIC_FILE_CACHE,
       }),
     );
   }
