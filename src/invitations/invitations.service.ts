@@ -591,7 +591,7 @@ export class InvitationsService {
         invitation,
       ): invitation is AccessSource & { application: Types.ObjectId } =>
         invitation.status === InvitationStatus.ACCEPTED &&
-        invitation.application !== undefined,
+        invitation.application instanceof Types.ObjectId,
     );
     if (accepted.length === 0) return granting;
 
@@ -957,6 +957,11 @@ export class InvitationsService {
     if (isPublicationExpired(publication)) {
       throw new ConflictException(
         'Your publication has expired. Extend it to accept this invitation',
+      );
+    }
+    if (publication.status === PublicationStatus.REJECTED) {
+      throw new ConflictException(
+        'Your publication was rejected. Edit it and send it for review again to accept this invitation',
       );
     }
     throw new ConflictException(

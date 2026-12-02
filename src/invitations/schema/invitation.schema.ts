@@ -80,6 +80,6 @@ export type InvitationRecord = Invitation & { _id: Types.ObjectId };
 export const invitationSchema = SchemaFactory.createForClass(Invitation);
 
 invitationSchema.index({ publication: 1, company: 1 }, { unique: true });
-invitationSchema.index({ user: 1, createdAt: -1 });
-invitationSchema.index({ company: 1, createdAt: -1 });
+invitationSchema.index({ user: 1, createdAt: -1, _id: -1 });
+invitationSchema.index({ company: 1, createdAt: -1, _id: -1 });
 invitationSchema.index({ vacancy: 1 });
