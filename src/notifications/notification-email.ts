@@ -8,7 +8,7 @@ import {
 type EmailSource = {
   type: NotificationType;
   data: NotificationData;
-  vacancyId?: string;
+  applicationId?: string;
   invitationId?: string;
 };
 
@@ -44,7 +44,7 @@ function statusChangeSubject(data: NotificationData): string {
 }
 
 export function notificationEmail(
-  { type, data, vacancyId, invitationId }: EmailSource,
+  { type, data, applicationId, invitationId }: EmailSource,
   frontendUri: string,
 ): PlanNoticeEmailProps | null {
   const dashboardUrl = `${frontendUri}/dashboard`;
@@ -79,10 +79,10 @@ export function notificationEmail(
         subject: statusChangeSubject(data),
         heading: 'Your application was updated',
         paragraphs: [sentence],
-        buttonLabel: 'View vacancy',
-        buttonUrl: vacancyId
-          ? `${frontendUri}/vacancies/${vacancyId}`
-          : frontendUri,
+        buttonLabel: 'View application',
+        buttonUrl: applicationId
+          ? `${frontendUri}/applications?focus=${applicationId}`
+          : `${frontendUri}/applications`,
       };
     }
     case NotificationType.INVITATION_RECEIVED: {

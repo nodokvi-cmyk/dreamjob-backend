@@ -109,7 +109,7 @@ export class NotificationsService {
       {
         type: input.type,
         data: input.data ?? {},
-        vacancyId: input.target?.vacancyId,
+        applicationId: input.target?.applicationId,
         invitationId: input.target?.invitationId,
       },
       this.emailSender.siteUrl,
