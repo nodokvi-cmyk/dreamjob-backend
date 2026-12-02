@@ -105,7 +105,7 @@ export class UsersService implements EmailChangeStore {
     await this.s3.upload(key, file.buffer, PDF_CONTENT_TYPE);
     const updated = await this.userModel.findByIdAndUpdate(
       id,
-      { $set: { cvKey: key } },
+      { $set: { cvKey: key, isCvPublic: false } },
       { returnDocument: 'after' },
     );
     if (!updated) {
