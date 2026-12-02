@@ -464,7 +464,12 @@ export class InvitationsService {
 
     const updated = await this.invitationModel
       .findOneAndUpdate(
-        { _id: id, user: invitation.user, status: InvitationStatus.INVITED },
+        {
+          _id: id,
+          user: invitation.user,
+          status: InvitationStatus.INVITED,
+          vacancy: invitation.vacancy,
+        },
         {
           $set: {
             status: InvitationStatus.ACCEPTED,
@@ -499,7 +504,12 @@ export class InvitationsService {
 
     const updated = await this.invitationModel
       .findOneAndUpdate(
-        { _id: id, user: invitation.user, status: InvitationStatus.INVITED },
+        {
+          _id: id,
+          user: invitation.user,
+          status: InvitationStatus.INVITED,
+          vacancy: invitation.vacancy,
+        },
         {
           $set: {
             status: InvitationStatus.DECLINED,
