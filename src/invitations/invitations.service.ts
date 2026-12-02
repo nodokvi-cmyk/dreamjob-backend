@@ -195,7 +195,7 @@ export class InvitationsService {
     }
 
     if (!spent) {
-      await this.undoSend(invitation, previous);
+      await this.undoSendQuietly(invitation, previous);
       const { limit } = await this.quota(companyId);
       throw new BadRequestException(
         `Monthly invitation limit reached (${limit}). It resets at the start of next month (UTC).`,
