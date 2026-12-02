@@ -1,6 +1,6 @@
-import { IsMongoId } from 'class-validator';
+import { IsObjectId } from '../validation/object-id.js';
 
 export class IsValidMongoIdDto {
-  @IsMongoId()
+  @IsObjectId()
   id!: string;
 }
