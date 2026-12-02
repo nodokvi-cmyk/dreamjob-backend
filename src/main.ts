@@ -16,7 +16,10 @@ async function bootstrap() {
   app.enableShutdownHooks();
   app.set('trust proxy', 1);
   const config = app.get(ConfigService);
-  app.enableCors({ origin: config.getOrThrow<string>('FRONTEND_URI') });
+  app.enableCors({
+    origin: config.getOrThrow<string>('FRONTEND_URI'),
+    maxAge: 86_400,
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
