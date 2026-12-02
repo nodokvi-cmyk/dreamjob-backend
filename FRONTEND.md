@@ -25,6 +25,7 @@ API contract for the GetDreamJob frontend. The backend is built in steps: build 
 - Images (avatar, company logo, vacancy photos) are also limited to 20 megapixels (for example 5000 × 4000): a larger picture answers 400 `Invalid image file`, even when the file is under 4 MB. Show the same message as for a broken image file.
 - Every list's `page` query is at most 100000 (400 above that). Normal paging never gets near it.
 - `PATCH /users/:id/contact-visibility`: only real `true` or `false` values count; a body with no real value (empty, or only `null`) answers 400 `Send isEmailPublic, isPhonePublic or both`.
+- **Phone numbers (2026-12-02):** user `phone`, company `phone` and director `phone` take 6 to 20 characters of digits, spaces, `(`, `)`, `-` and one leading `+`, and must contain at least 6 digits (`------` or `+ ( )` answer 400 `phone must be a valid phone number with at least 6 digits`); `''` still clears. The form pattern in `src/lib/form.ts` must also require 6 digits, for example `(?=(?:\D*\d){6})\+?[\d\s\(\)\-]{6,20}`.
 - `PATCH /companies/:id/approve { updatedAt? }` (2026-12-02): send the `updatedAt` the admin's screen shows; 409 `Company changed, try again` when the company edited its profile since then (reload and show the new version). Section "Companies".
 - `PATCH /companies/:id/approve` (admin) also answers 400 `Company email is not verified` for an unverified company; the admin list cannot normally contain one with a complete profile, so no extra screen is needed.
 
