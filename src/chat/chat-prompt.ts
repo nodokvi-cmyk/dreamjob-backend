@@ -22,7 +22,7 @@ const SITE_HELP = `Site facts:
 - Companies need admin approval before posting vacancies, managing applicants, browsing publications or inviting. A vacancy starts as a draft, is submitted (spends a credit or takes a payment), is reviewed, then goes live; the deadline is at most 60 days away and it can be extended.
 - Plans: Pay as you publish $0, $5 per vacancy, 5 invitations a month. Plus $29.99 a month, 15 credits, $3 per extra vacancy, 25 invitations. Elite $44.99 a month, 40 credits, $2 per extra vacancy, 50 invitations. Plans and cards are managed at /company/billing.`;
 
-const ANONYMOUS = `The visitor is not signed in. You can search vacancies. To apply or bookmark they must sign in or register as a job seeker.`;
+const ANONYMOUS = `The visitor is not signed in. You can search vacancies. Anyone can open a vacancy's page and read it without an account; only applying and bookmarking need one: to apply or bookmark they must sign in or register as a job seeker.`;
 
 const USER = `The visitor is a job seeker. You can search vacancies. You also give tips: a strong CV, a short cover letter, a clear publication (title, about text, skills), interview preparation. Review text they paste and suggest concrete edits. You cannot open their stored CV; ask them to paste the text.`;
 
