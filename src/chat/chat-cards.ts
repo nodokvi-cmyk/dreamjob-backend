@@ -31,6 +31,7 @@ export function vacancyCard(item: VacancyItem) {
     company: item.company,
     companyName: item.companyName,
     logoUrl: item.logoUrl,
+    companyApproved: item.companyApproved,
   };
 }
 
@@ -66,6 +67,7 @@ export function describeVacancy(card: VacancyChatCard) {
   return {
     title: card.title,
     company: card.companyName,
+    companyApproved: card.companyApproved,
     category: card.category,
     employmentType: card.employmentType,
     workMode: card.workMode,
