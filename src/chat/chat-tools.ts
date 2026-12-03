@@ -60,12 +60,22 @@ const sharedProperties = {
 
 const vacancyProperties = {
   ...sharedProperties,
-  sort: { type: 'string', enum: [...VACANCY_SORTS] },
+  sort: {
+    type: 'string',
+    enum: [...VACANCY_SORTS],
+    description:
+      'Leave out for newest first. -date newest, date oldest, -salary highest pay first, salary lowest first, -deadline latest deadline first, deadline soonest first.',
+  },
 };
 
 const publicationProperties = {
   ...sharedProperties,
-  sort: { type: 'string', enum: [...PUBLICATION_BOARD_SORTS] },
+  sort: {
+    type: 'string',
+    enum: [...PUBLICATION_BOARD_SORTS],
+    description:
+      'Leave out for the best match when q is set, else newest first. -date newest, date oldest, -salary highest pay first, salary lowest first, -experience most experienced first, experience least experienced first.',
+  },
 };
 
 export const VACANCY_TOOL_KEYS = Object.keys(vacancyProperties);
