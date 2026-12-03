@@ -823,7 +823,7 @@ export class PaymentService {
         },
         $unset: { stripeSubscriptionId: '', planRenewsAt: '' },
       },
-      { new: false },
+      { returnDocument: 'before' },
     );
   }
 }

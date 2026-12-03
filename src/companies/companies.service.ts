@@ -429,7 +429,7 @@ export class CompaniesService implements EmailChangeStore {
       .findOneAndUpdate(
         { email, ...otpAttemptsLeftFilter },
         { $inc: { OTPAttempts: 1 } },
-        { returnDocument: 'after' },
+        { returnDocument: 'after', timestamps: false },
       )
       .select('+OTPCode +OTPCodeExpirationDate +OTPPurpose');
   }
@@ -450,6 +450,7 @@ export class CompaniesService implements EmailChangeStore {
           OTPAttempts: 0,
         },
       },
+      { timestamps: false },
     );
   }
 
@@ -490,7 +491,7 @@ export class CompaniesService implements EmailChangeStore {
       .findOneAndUpdate(
         { _id: id, ...otpAttemptsLeftFilter },
         { $inc: { OTPAttempts: 1 } },
-        { returnDocument: 'after' },
+        { returnDocument: 'after', timestamps: false },
       )
       .select('+OTPCode +OTPCodeExpirationDate +OTPPurpose +pendingEmail');
   }
@@ -518,6 +519,7 @@ export class CompaniesService implements EmailChangeStore {
           OTPAttempts: 0,
         },
       },
+      { timestamps: false },
     );
   }
 
@@ -538,6 +540,7 @@ export class CompaniesService implements EmailChangeStore {
           OTPAttempts: 0,
         },
       },
+      { timestamps: false },
     );
     return matchedCount > 0;
   }

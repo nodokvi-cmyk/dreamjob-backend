@@ -613,6 +613,7 @@ export class VacancyBillingService {
         checkoutSessionId: vacancy.checkoutSessionId ?? { $exists: false },
       },
       { $set: { checkoutSessionId: session.id } },
+      { timestamps: false },
     );
     if (!stored) {
       await this.expireCheckoutQuietly(session.id);

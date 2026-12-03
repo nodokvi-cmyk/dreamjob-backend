@@ -90,7 +90,7 @@ export class CronService {
       repaired,
     };
     this.logger.log(
-      `Cleanup: ${result.users} users, ${result.companies} companies, ${result.claims} claims deleted; repaired ${repaired.users} users, ${repaired.companies} companies, leftovers of ${repaired.vacancies} deleted vacancies and ${repaired.publications} deleted publications,${repaired.ratings} rating totals, ${repaired.failed} failed`,
+      `Cleanup: ${result.users} users, ${result.companies} companies, ${result.claims} claims deleted; repaired ${repaired.users} users, ${repaired.companies} companies, leftovers of ${repaired.vacancies} deleted vacancies and ${repaired.publications} deleted publications, ${repaired.ratings} rating totals, ${repaired.failed} failed`,
     );
     return result;
   }

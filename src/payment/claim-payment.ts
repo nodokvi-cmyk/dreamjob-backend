@@ -19,7 +19,7 @@ export async function claimPayment(
     const existing = await paymentModel.findOneAndUpdate(
       { stripeSessionId: sessionId },
       { $setOnInsert: record },
-      { upsert: true, new: false },
+      { upsert: true, returnDocument: 'before' },
     );
     return existing === null;
   } catch (error: unknown) {

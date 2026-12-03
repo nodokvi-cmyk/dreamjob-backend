@@ -18,6 +18,8 @@ export interface GoogleIdentity {
 const NAME_MAX_LENGTH = 64;
 const EMAIL_MAX_LENGTH = 128;
 const WARN_INTERVAL_MS = 60_000;
+
+type WarningKind = 'clientId' | 'outage';
 const FALLBACK_FIRST_NAME = 'User';
 
 function firstFilled(...values: (string | undefined)[]): string | undefined {
@@ -31,7 +33,7 @@ export class GoogleTokenVerifier {
   private readonly logger = new Logger(GoogleTokenVerifier.name);
   private readonly clientId: string;
   private readonly client: OAuth2Client;
-  private lastWarnAt = 0;
+  private readonly lastWarnAt = new Map<WarningKind, number>();
 
   constructor(config: ConfigService) {
     this.clientId = config.getOrThrow<string>('GOOGLE_CLIENT_ID');
@@ -48,6 +50,7 @@ export class GoogleTokenVerifier {
           error.message.startsWith('Wrong recipient')
         ) {
           this.warn(
+            'clientId',
             'Google token is for another client, check GOOGLE_CLIENT_ID',
           );
         }
@@ -84,6 +87,7 @@ export class GoogleTokenVerifier {
       await this.client.getFederatedSignonCertsAsync();
     } catch (error: unknown) {
       this.warn(
+        'outage',
         `Google certificates unavailable (${error instanceof Error ? error.name : 'UnknownError'})`,
       );
       throw new ServiceUnavailableException(
@@ -92,10 +96,10 @@ export class GoogleTokenVerifier {
     }
   }
 
-  private warn(message: string): void {
+  private warn(kind: WarningKind, message: string): void {
     const now = Date.now();
-    if (now - this.lastWarnAt < WARN_INTERVAL_MS) return;
-    this.lastWarnAt = now;
+    if (now - (this.lastWarnAt.get(kind) ?? 0) < WARN_INTERVAL_MS) return;
+    this.lastWarnAt.set(kind, now);
     this.logger.warn(message);
   }
 }
