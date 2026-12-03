@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   HttpException,
   Injectable,
   Logger,
@@ -247,6 +248,7 @@ export class ChatService {
       }
       return null;
     } catch (error: unknown) {
+      if (error instanceof ForbiddenException) return null;
       this.logger.warn(
         `Chat fallback search failed: ${error instanceof Error ? error.name : 'unknown'}`,
       );
