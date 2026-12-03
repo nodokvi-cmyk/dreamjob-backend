@@ -78,6 +78,11 @@ export class VacancyBillingService {
     vacancy: VacancyRecord,
     companyId: string,
   ): Promise<VacancyBillingResult> {
+    if (vacancy.status === VacancyStatus.REJECTED) {
+      throw new BadRequestException(
+        'Edit the rejected vacancy before submitting it again',
+      );
+    }
     if (vacancy.status !== VacancyStatus.PENDING || vacancy.submittedAt) {
       throw new BadRequestException('Vacancy is already submitted');
     }

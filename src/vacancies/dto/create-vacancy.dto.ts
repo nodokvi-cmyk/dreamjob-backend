@@ -90,6 +90,8 @@ export class CreateVacancyDto {
   @Type(() => Date)
   @IsDate()
   @MinDate(() => new Date())
-  @MaxDate(() => new Date(Date.now() + MAX_DEADLINE_DAYS * MS_PER_DAY))
+  @MaxDate(() => new Date(Date.now() + MAX_DEADLINE_DAYS * MS_PER_DAY), {
+    message: `The deadline can be at most ${MAX_DEADLINE_DAYS} days from today`,
+  })
   deadline!: Date;
 }
