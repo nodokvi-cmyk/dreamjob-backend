@@ -1,5 +1,6 @@
 import type { PublicationsService } from '../publications/publications.service.js';
 import { excerpt } from '../shared/text/excerpt.js';
+import { tbilisiDate } from '../shared/time/tbilisi-day.js';
 import type { VacanciesService } from '../vacancies/vacancies.service.js';
 
 type VacancyItem = Awaited<
@@ -58,7 +59,7 @@ export type PublicationChatCard = ReturnType<typeof publicationCard>;
 export type ChatCard = VacancyChatCard | PublicationChatCard;
 
 function day(value: Date | string): string {
-  return new Date(value).toISOString().slice(0, 10);
+  return tbilisiDate(new Date(value));
 }
 
 export function describeVacancy(card: VacancyChatCard) {

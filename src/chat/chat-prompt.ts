@@ -1,3 +1,4 @@
+import { tbilisiDate } from '../shared/time/tbilisi-day.js';
 import { AuthRole } from '../shared/types/auth-role.js';
 
 const BASE = `You are the GetDreamJob assistant on a job vacancy website. Job seekers (users) and companies (employers) have separate accounts; admins review content.
@@ -14,7 +15,7 @@ const SITE_HELP = `Site facts:
 - Sign-up: email, 6-digit code by email (valid 10 minutes), then a password. Google sign-in works too. Forgot password sends a code.
 - Users search vacancies, bookmark and apply. An application may have a message (100 words), a CV and a cover letter (PDF, 2 MB each), all optional. The CV can be the profile CV or a new file.
 - Two submissions per vacancy: the first and one reapply after a withdrawal or rejection. Withdrawing an accepted application ends reapplying. Withdrawing deletes the CV copy, cover letter and message.
-- Statuses: submitted, viewed, interview, accepted, rejected, withdrawn. Notifications stay 30 days.
+- Statuses: submitted, viewed, interview, accepted, rejected, withdrawn. Notifications stay 30 days unless locked; a locked one stays until it is unlocked.
 - A profile can be public or private; CV, email and phone each have a visibility switch.
 - Publications: a "looking for a job" post, max 3 active, reviewed by an admin, live 60 days, free to extend, a switch stops invitations. A company may invite the person to a vacancy; accepting applies with the publication's CV and cover letter and shows the profile email and phone to that company; declining only closes that invitation.
 - Companies need admin approval before posting vacancies, managing applicants, browsing publications or inviting. A vacancy starts as a draft, is submitted (spends a credit or takes a payment), is reviewed, then goes live; the deadline is at most 60 days away and it can be extended.
@@ -40,6 +41,6 @@ export function systemPrompt(role: AuthRole | null, today: Date): string {
     BASE,
     SITE_HELP,
     section,
-    `Today is ${today.toISOString().slice(0, 10)}.`,
+    `Today is ${tbilisiDate(today)} in Tbilisi time (UTC+4). Vacancy deadlines are dates in Tbilisi time and end at the end of that day; when you mention a deadline, say it is Tbilisi time.`,
   ].join('\n\n');
 }
