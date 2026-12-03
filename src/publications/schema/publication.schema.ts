@@ -105,5 +105,5 @@ export type PublicationRecord = Publication & { _id: Types.ObjectId };
 
 export const publicationSchema = SchemaFactory.createForClass(Publication);
 
-publicationSchema.index({ user: 1, createdAt: -1 });
-publicationSchema.index({ status: 1, createdAt: -1 });
+publicationSchema.index({ user: 1, createdAt: -1, _id: -1 });
+publicationSchema.index({ status: 1, createdAt: -1, _id: -1 });

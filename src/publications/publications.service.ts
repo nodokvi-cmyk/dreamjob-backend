@@ -138,8 +138,8 @@ const RESUBMIT_STATUSES: readonly PublicationStatus[] = [
 ];
 const LIFETIME_MS = PUBLICATION_LIFETIME_DAYS * MS_PER_DAY;
 const SORTS: Record<PublicationListSort, Record<string, 1 | -1>> = {
-  date: { createdAt: 1 },
-  '-date': { createdAt: -1 },
+  date: { createdAt: 1, _id: 1 },
+  '-date': { createdAt: -1, _id: -1 },
 };
 const BOARD_SORTS: Record<PublicationBoardSort, BoardSortPlan> = {
   date: { ranked: false, order: SORTS.date },
@@ -420,13 +420,13 @@ export class PublicationsService {
     if (typeof salaryMin === 'number' && salaryMin !== publication.salaryMin) {
       changes.salaryMin = salaryMin;
     }
-    if (salaryMin === null && publication.salaryMin !== undefined) {
+    if (salaryMin === null && typeof publication.salaryMin === 'number') {
       unsets.salaryMin = 1;
     }
     if (typeof salaryMax === 'number' && salaryMax !== publication.salaryMax) {
       changes.salaryMax = salaryMax;
     }
-    if (salaryMax === null && publication.salaryMax !== undefined) {
+    if (salaryMax === null && typeof publication.salaryMax === 'number') {
       unsets.salaryMax = 1;
     }
     if (currency && currency !== publication.currency) {
@@ -441,7 +441,10 @@ export class PublicationsService {
     ) {
       changes.experienceYears = experienceYears;
     }
-    if (experienceYears === null && publication.experienceYears !== undefined) {
+    if (
+      experienceYears === null &&
+      typeof publication.experienceYears === 'number'
+    ) {
       unsets.experienceYears = 1;
     }
 
@@ -475,13 +478,16 @@ export class PublicationsService {
     userId: string,
     acceptingInvites: boolean,
   ) {
-    await this.findOwned(id, userId);
+    const publication = await this.findOwned(id, userId);
+    if (publication.acceptingInvites === acceptingInvites) {
+      return this.toResponse(publication, true);
+    }
 
     const updated = await this.publicationModel
       .findOneAndUpdate(
         { _id: id, user: userId },
         { $set: { acceptingInvites } },
-        { returnDocument: 'after' },
+        { returnDocument: 'after', timestamps: false },
       )
       .lean<PublicationRecord>();
     if (!updated) throw new NotFoundException('Publication not found');
@@ -930,7 +936,7 @@ export class PublicationsService {
 
     return this.publicationModel
       .find(filter)
-      .sort({ ...plan.order, _id: -1 })
+      .sort(plan.order)
       .skip(skip)
       .limit(limit)
       .lean<PublicationRecord[]>();
@@ -979,7 +985,7 @@ export class PublicationsService {
     const [items, total] = await Promise.all([
       this.publicationModel
         .find(filter)
-        .sort({ ...SORTS[sort ?? '-date'], _id: -1 })
+        .sort(SORTS[sort ?? '-date'])
         .skip((page - 1) * take)
         .limit(take)
         .lean<PublicationRecord[]>(),

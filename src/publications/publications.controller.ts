@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -168,6 +170,7 @@ export class PublicationsController {
   }
 
   @Post(':id/extend')
+  @HttpCode(HttpStatus.OK)
   @UseGuards(IsAuthGuard, RolesGuard)
   @Roles(AuthRole.USER)
   extend(@Param() { id }: IsValidMongoIdDto, @AccountId() accountId: string) {

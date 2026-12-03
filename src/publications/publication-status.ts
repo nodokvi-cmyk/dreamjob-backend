@@ -15,7 +15,7 @@ export function isPublicationExpired(
   return (
     publication.status !== PublicationStatus.CLOSED &&
     !publication.pausedAt &&
-    publication.expiresAt !== undefined &&
+    publication.expiresAt instanceof Date &&
     publication.expiresAt.getTime() <= now.getTime()
   );
 }
@@ -60,7 +60,7 @@ export function isLivePublication(
 ): boolean {
   return (
     publication.status === PublicationStatus.PUBLISHED &&
-    publication.expiresAt !== undefined &&
+    publication.expiresAt instanceof Date &&
     publication.expiresAt.getTime() > now.getTime()
   );
 }
