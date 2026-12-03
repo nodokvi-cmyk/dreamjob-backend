@@ -24,6 +24,8 @@ const categoryByName = new Map(
   ]),
 );
 
+const SALARY_KEYS = ['salaryMin', 'salaryMax'] as const;
+
 export const TOOL_RESULT_LIMIT = 5;
 export const MODEL_RESULT_LIMIT = 3;
 
@@ -140,6 +142,10 @@ export async function parseFilter<T extends object>(
     if (value !== null && value !== undefined && value !== '') {
       picked[key] = value;
     }
+  }
+
+  for (const key of SALARY_KEYS) {
+    if (Number(picked[key]) === 0) delete picked[key];
   }
 
   if (typeof picked.category === 'string') {
