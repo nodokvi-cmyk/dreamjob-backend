@@ -1,7 +1,7 @@
 import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { OptionalAuthGuard } from '../guards/optional-auth.guard.js';
 import { OptionalViewer } from '../shared/decorators/optional-viewer.decorator.js';
-import { strictThrottle } from '../shared/throttle/strict-throttle.js';
+import { chatThrottle } from '../shared/throttle/chat-throttle.js';
 import { Throttle } from '../shared/throttle/throttle.decorator.js';
 import type { Viewer } from '../shared/types/viewer.js';
 import { ChatService } from './chat.service.js';
@@ -14,7 +14,7 @@ export class ChatController {
   @Post()
   @HttpCode(200)
   @UseGuards(OptionalAuthGuard)
-  @Throttle(strictThrottle)
+  @Throttle(chatThrottle)
   send(@Body() dto: ChatDto, @OptionalViewer() viewer: Viewer | null) {
     return this.chatService.reply(dto, viewer);
   }
