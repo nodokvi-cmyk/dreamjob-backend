@@ -62,6 +62,21 @@ function parseToolCall(value: unknown): LlmToolCall | null {
   };
 }
 
+const ERROR_CODE_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
+
+async function errorCodeOf(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json();
+    if (!isRecord(body) || !isRecord(body.error)) return null;
+    const { code } = body.error;
+    return typeof code === 'string' && ERROR_CODE_PATTERN.test(code)
+      ? code
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function parseCompletion(body: unknown): LlmCompletion | null {
   if (!isRecord(body) || !Array.isArray(body.choices)) return null;
 
@@ -118,7 +133,10 @@ export class LlmClient {
     }
 
     if (!response.ok) {
-      this.logger.warn(`LLM answered with status ${response.status}`);
+      const code = await errorCodeOf(response);
+      this.logger.warn(
+        `LLM answered with status ${response.status}, code ${code ?? 'none'}`,
+      );
       throw new ServiceUnavailableException(
         response.status === 429 ? CHAT_BUSY_MESSAGE : CHAT_UNAVAILABLE_MESSAGE,
       );
