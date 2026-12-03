@@ -63,9 +63,17 @@ export class S3SweepService {
       }
     }
 
-    const { deleted, failed } = dryRun
-      ? { deleted: 0, failed: 0 }
-      : await this.awsS3Service.deleteMany(orphanKeys);
+    const noneReferenced = objects.length > 0 && referenced === 0;
+    if (noneReferenced) {
+      this.logger.warn(
+        `S3 sweep: none of ${objects.length} files is referenced by the database, nothing deleted`,
+      );
+    }
+
+    const { deleted, failed } =
+      dryRun || noneReferenced
+        ? { deleted: 0, failed: 0 }
+        : await this.awsS3Service.deleteMany(orphanKeys);
 
     const result: S3SweepResult = {
       dryRun,
