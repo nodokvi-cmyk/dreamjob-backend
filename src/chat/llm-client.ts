@@ -8,7 +8,7 @@ import { ConfigService } from '@nestjs/config';
 export const LLM_URL = 'https://api.groq.com/openai/v1/chat/completions';
 export const LLM_MODEL = 'openai/gpt-oss-120b';
 const LLM_TEMPERATURE = 0.3;
-const LLM_MAX_REPLY_TOKENS = 700;
+const LLM_MAX_REPLY_TOKENS = 2000;
 
 const CHAT_BUSY_MESSAGE =
   'The assistant is busy right now. Try again in a minute.';
@@ -151,6 +151,7 @@ export class LlmClient {
     }
 
     this.logUsage(body);
+    this.logCutOff(body);
 
     const completion = parseCompletion(body);
     if (!completion) {
@@ -168,5 +169,17 @@ export class LlmClient {
     if (typeof prompt !== 'number' || typeof reply !== 'number') return;
 
     this.logger.log(`LLM tokens: prompt ${prompt}, reply ${reply}`);
+  }
+
+  private logCutOff(body: unknown): void {
+    if (!isRecord(body) || !Array.isArray(body.choices)) return;
+
+    const choices: unknown[] = body.choices;
+    const choice = choices[0];
+    if (isRecord(choice) && choice.finish_reason === 'length') {
+      this.logger.warn(
+        `LLM reply cut off at the token limit (${LLM_MAX_REPLY_TOKENS})`,
+      );
+    }
   }
 }
