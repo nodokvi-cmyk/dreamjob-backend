@@ -355,6 +355,58 @@ export class PublicationsService {
     };
   }
 
+  async listForProfile(userId: string, viewer: Viewer | null) {
+    const now = new Date();
+    const owner = { user: new Types.ObjectId(userId) };
+
+    if (viewer?.accountRole === AuthRole.ADMIN) {
+      const items = await this.publicationModel
+        .find(
+          allOf(
+            owner,
+            { status: { $in: ACTIVE_PUBLICATION_STATUSES } },
+            notExpiredFilter(now),
+          ),
+        )
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(MAX_ACTIVE_PUBLICATIONS)
+        .lean<PublicationRecord[]>();
+
+      return items.map((publication) => ({
+        ...this.cardFields(publication),
+        status: publicationViewStatus(publication, now),
+      }));
+    }
+
+    if (
+      viewer?.accountRole !== AuthRole.COMPANY ||
+      !(await this.isCompanyApproved(viewer.accountId))
+    ) {
+      return undefined;
+    }
+
+    const items = await this.publicationModel
+      .find(allOf(owner, boardFilter(now)))
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(MAX_ACTIVE_PUBLICATIONS)
+      .lean<PublicationRecord[]>();
+    const invitations = await this.invitations.statesFor(
+      viewer.accountId,
+      items.map(({ _id }) => _id),
+    );
+
+    return items.map((publication) => {
+      const invitation = invitations.get(publication._id.toString());
+
+      return {
+        ...this.cardFields(publication),
+        status: publicationViewStatus(publication, now),
+        invitation: invitation?.status ?? NO_INVITATION,
+        canInvite: invitation?.canInvite ?? true,
+      };
+    });
+  }
+
   async findOne(id: string, viewer: Viewer) {
     if (viewer.accountRole === AuthRole.COMPANY) {
       return this.findForCompany(id, viewer.accountId);
@@ -779,11 +831,7 @@ export class PublicationsService {
     );
   }
 
-  private toCard(
-    publication: PublicationRecord,
-    authors: Map<string, PublicationAuthor>,
-    invitation: CompanyInvitation | undefined,
-  ) {
+  private cardFields(publication: PublicationRecord) {
     return {
       id: publication._id.toString(),
       title: publication.title,
@@ -801,6 +849,16 @@ export class PublicationsService {
       hasCoverLetter: Boolean(publication.coverLetterKey),
       expiresAt: publication.expiresAt ?? null,
       createdAt: publication.createdAt,
+    };
+  }
+
+  private toCard(
+    publication: PublicationRecord,
+    authors: Map<string, PublicationAuthor>,
+    invitation: CompanyInvitation | undefined,
+  ) {
+    return {
+      ...this.cardFields(publication),
       author: authors.get(publication.user.toString()) ?? null,
       invitation: invitation?.status ?? NO_INVITATION,
       canInvite: invitation?.canInvite ?? true,

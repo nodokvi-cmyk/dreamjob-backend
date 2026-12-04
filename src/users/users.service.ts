@@ -194,8 +194,13 @@ export class UsersService implements EmailChangeStore {
     };
 
     const isOwner = this.isOwner(user, viewer);
+    const publications = isOwner
+      ? undefined
+      : await this.publications.listForProfile(user.id, viewer);
+    const withPublications = publications ? { publications } : {};
+
     if (!isOwner && !user.isProfilePublic) {
-      return { ...base, isPrivate: true };
+      return { ...base, ...withPublications, isPrivate: true };
     }
 
     const canViewCv = await this.canViewCv(user, viewer);
@@ -204,6 +209,7 @@ export class UsersService implements EmailChangeStore {
       ...base,
       ...(isOwner || user.isEmailPublic ? { email: user.email } : {}),
       ...(isOwner || user.isPhonePublic ? { phone: user.phone } : {}),
+      ...withPublications,
       isPrivate: false,
       hasCv: canViewCv && user.cvKey !== '',
     };
