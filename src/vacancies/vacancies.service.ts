@@ -212,6 +212,7 @@ export class VacanciesService {
 
   private privateFields(vacancy: VacancyRecord) {
     return {
+      isRejected: vacancy.status === VacancyStatus.REJECTED,
       rejectionReason: vacancy.rejectionReason ?? '',
       submittedAt: vacancy.submittedAt,
       freeWindowEndsAt: vacancy.freeWindowEndsAt,
