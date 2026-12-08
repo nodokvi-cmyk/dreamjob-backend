@@ -213,6 +213,9 @@ export class VacanciesService {
   private privateFields(vacancy: VacancyRecord) {
     return {
       isRejected: vacancy.status === VacancyStatus.REJECTED,
+      isInReview:
+        vacancy.status === VacancyStatus.PENDING &&
+        Boolean(vacancy.submittedAt),
       rejectionReason: vacancy.rejectionReason ?? '',
       submittedAt: vacancy.submittedAt,
       freeWindowEndsAt: vacancy.freeWindowEndsAt,
